@@ -10,6 +10,8 @@ Build a collection organized by creator. Metis analyzes narration and visuals in
 
 Search across creators, topics, and formats. When you have a question, find relevant material, compare approaches, and check the original work before applying what you learned.
 
+> **Xiaohongshu status**: You can manually import material and search knowledge already in your local library. Live platform search, creator-work collection, and automatic capture from links have no working integration or successful live verification. Mock tests cover the local workflow only.
+
 ## Using Metis
 
 1. **Works Library (作品资料库).** Browse works by creator or select **手动导入素材** to import videos, images, or text you have permission to use.
