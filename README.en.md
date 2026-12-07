@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · English
 
-[Watch the 40-second product walkthrough (MP4)](https://github.com/553574842-sys/metis/releases/download/v0.1.0-preview/Metis-40.mp4)
+[Watch the 72-second product walkthrough (MP4)](https://github.com/553574842-sys/metis/releases/download/v0.1.0-preview/Metis-72.mp4)
 
 **Keep learning from the creators you follow on Douyin and Xiaohongshu, and apply what you learn to your own projects.**
 

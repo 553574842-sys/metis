@@ -2,7 +2,7 @@
 
 简体中文 · [English](README.en.md)
 
-[观看 40 秒产品流程演示（MP4）](https://github.com/553574842-sys/metis/releases/download/v0.1.0-preview/Metis-40.mp4)
+[观看 72 秒产品流程演示（MP4）](https://github.com/553574842-sys/metis/releases/download/v0.1.0-preview/Metis-72.mp4)
 
 **持续学习你关注的抖音博主和小红书创作者，把他们视频和图文里的做法用到自己的项目里。**
 
