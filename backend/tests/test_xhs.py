@@ -174,3 +174,79 @@ def test_fetch_work_detail_rejects_identity_mismatch(browser_enabled, monkeypatc
     with pytest.raises(ProcessingError) as error:
         adapter.fetch_work_detail(NOTE)
     assert error.value.code == 'PLATFORM_MEDIA_UNAVAILABLE'
+
+def test_session_status_checks_file_then_verifies_live(browser_enabled, monkeypatch, tmp_path):
+    from datetime import datetime, timezone
+    monkeypatch.setattr(settings, 'xhs_session_file', tmp_path / 'xhs-session.json')
+    adapter = BrowserXhsAdapter()
+    missing = adapter.session_status()
+    assert missing == {'session_exists': False, 'session_saved_at': None, 'verified': False, 'logged_in': False,
+                       'checked': 'session_file_missing'}
+    (tmp_path / 'xhs-session.json').write_text('{"cookies":[],"origins":[]}', encoding='utf-8')
+    quick = adapter.session_status(verify=False)
+    assert quick['session_exists'] is True and quick['verified'] is False and quick['logged_in'] is False
+    assert quick['checked'] == 'session_file_present'
+    assert datetime.fromisoformat(quick['session_saved_at']).tzinfo == timezone.utc
+    seen = {}
+
+    def fake_request(self, action, identity, cursor=None, require_enabled=True):
+        seen.update({'action': action, 'identity': identity, 'cursor': cursor, 'require_enabled': require_enabled})
+        return {'logged_in': True, 'checked': 'user_me', 'user_id': CREATOR, 'nickname': '学不完了'}
+
+    monkeypatch.setattr(BrowserXhsAdapter, '_request', fake_request)
+    # 会话检查不需要启用 browser 采集模式。
+    monkeypatch.setattr(settings, 'platform_requests_enabled', False)
+    monkeypatch.setattr(settings, 'adapter_xhs_mode', 'mock')
+    live = adapter.session_status()
+    assert live['logged_in'] is True and live['verified'] is True
+    assert live['user_id'] == CREATOR and live['nickname'] == '学不完了' and live['checked'] == 'user_me'
+    assert seen == {'action': 'status', 'identity': '', 'cursor': None, 'require_enabled': False}
+
+
+def test_session_status_hides_details_when_not_logged_in(browser_enabled, monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, 'xhs_session_file', tmp_path / 's.json')
+    (tmp_path / 's.json').write_text('{}', encoding='utf-8')
+    adapter = BrowserXhsAdapter()
+    monkeypatch.setattr(BrowserXhsAdapter, '_request', lambda self, action, identity, cursor=None, require_enabled=True: {
+        'logged_in': False, 'checked': 'login_wall', 'user_id': 'bad', 'nickname': '不应返回'})
+    result = adapter.session_status()
+    assert result['verified'] is True and result['logged_in'] is False and result['checked'] == 'login_wall'
+    assert 'user_id' not in result and 'nickname' not in result
+    monkeypatch.setattr(BrowserXhsAdapter, '_request', lambda self, action, identity, cursor=None, require_enabled=True: {
+        'logged_in': False, 'checked': 'bad value!', 'user_id': CREATOR})
+    assert adapter.session_status()['checked'] == 'not_logged_in'
+
+
+def test_note_detail_resolves_links_ids_and_requires_browser_mode(browser_enabled, monkeypatch):
+    from datetime import datetime, timezone
+    adapter = BrowserXhsAdapter()
+    calls = []
+    monkeypatch.setattr(adapter, 'normalize_source_url', lambda text: calls.append(('url', text)) or {'platform_work_id': NOTE})
+    monkeypatch.setattr(adapter, 'fetch_work_detail', lambda work_ref: calls.append(('detail', work_ref)) or {
+        'platform': 'xiaohongshu', 'platform_work_id': NOTE, 'original_url': NOTE_URL, 'title': '标题', 'body_text': '正文',
+        'hashtags': ['话题'], 'content_type': 'image', 'published_at': datetime(2023, 10, 11, tzinfo=timezone.utc),
+        'author': {'id': CREATOR, 'name': '作者'}})
+    monkeypatch.setattr(adapter, 'obtain_authorized_media', lambda work_ref: calls.append(('media', work_ref)) or [
+        {'asset_type': 'image', 'order': 0, 'urls': ['https://sns-img.xhscdn.com/a.jpg']}])
+    result = adapter.note_detail(NOTE_URL)
+    assert result['published_at'] == '2023-10-11T00:00:00+00:00'
+    assert result['author'] == {'id': CREATOR, 'name': '作者'}
+    assert result['media'] == [{'asset_type': 'image', 'order': 0, 'urls': ['https://sns-img.xhscdn.com/a.jpg']}]
+    assert calls == [('url', NOTE_URL), ('detail', NOTE), ('media', NOTE)]
+    calls.clear()
+    adapter.note_detail(NOTE)
+    assert calls == [('detail', NOTE), ('media', NOTE)]
+    with pytest.raises(ProcessingError) as error:
+        adapter.note_detail('not-a-ref')
+    assert error.value.code == 'SOURCE_URL_INVALID'
+    monkeypatch.setattr(settings, 'platform_requests_enabled', False)
+    monkeypatch.setattr(settings, 'adapter_xhs_mode', 'mock')
+    with pytest.raises(ProcessingError) as error:
+        adapter.note_detail(NOTE)
+    assert error.value.code == 'ACCESS_NOT_CONFIGURED'
+
+
+def test_fetch_work_detail_keeps_author(browser_enabled, monkeypatch):
+    adapter = BrowserXhsAdapter()
+    monkeypatch.setattr(adapter, '_request', lambda action, identity, cursor=None, require_enabled=True: _detail(author={'id': CREATOR, 'name': '作者'}))
+    assert adapter.fetch_work_detail(NOTE)['author'] == {'id': CREATOR, 'name': '作者'}

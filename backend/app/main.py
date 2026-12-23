@@ -241,6 +241,20 @@ def xhs_favorite_boards():
     return {'items': BrowserXhsAdapter().list_boards()}
 
 
+@api.get('/xhs/session')
+def xhs_session_status(verify: bool=True):
+    # 检查项目独立的小红书登录会话；verify=true 时会短暂打开浏览器向平台确认登录状态。
+    from .xhs import BrowserXhsAdapter
+    return BrowserXhsAdapter().session_status(verify=verify)
+
+
+@api.get('/xhs/note')
+def xhs_note_detail(ref: str=''):
+    # 实时读取单条小红书笔记详情（标题、正文、话题、作者与媒体地址）；ref 可为笔记链接或 24 位笔记 ID。
+    from .xhs import BrowserXhsAdapter
+    return BrowserXhsAdapter().note_detail(ref)
+
+
 @api.post('/creators/import', dependencies=[Depends(admin)])
 def creator_import(payload: Batch, request: Request, db=Depends(get_db)):
     value = payload.text.lstrip('\ufeff').strip()

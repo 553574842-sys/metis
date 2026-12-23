@@ -14,10 +14,10 @@ const idPattern = /^[0-9a-f]{24}$/;
 const cursorPattern = /^[\w=-]{1,200}$/;
 const tokenPattern = /^[\w=-]{1,200}$/;
 const platformHost = host => host === 'xiaohongshu.com' || host.endsWith('.xiaohongshu.com');
-const actions = ['detail', 'list', 'collect', 'board', 'boards'];
+const actions = ['detail', 'list', 'collect', 'board', 'boards', 'status'];
 function validateInput(input) {
   if (!input || !actions.includes(input.action)) fail('COLLECTOR_INPUT_INVALID');
-  if (!['collect', 'boards'].includes(input.action) && !idPattern.test(input.id || '')) fail('COLLECTOR_INPUT_INVALID');
+  if (!['collect', 'boards', 'status'].includes(input.action) && !idPattern.test(input.id || '')) fail('COLLECTOR_INPUT_INVALID');
   if (input.cursor != null && input.cursor !== '' && !cursorPattern.test(input.cursor)) fail('COLLECTOR_CURSOR_INVALID');
   if (input.token != null && !tokenPattern.test(input.token)) fail('COLLECTOR_INPUT_INVALID');
   if (input.xsec_source != null && !/^\w{1,30}$/.test(input.xsec_source)) fail('COLLECTOR_INPUT_INVALID');
@@ -247,6 +247,7 @@ async function collect(input) {
     const paths = {detail: '/api/sns/web/v1/feed', list: '/api/sns/web/v1/user_posted',
       collect: '/api/sns/web/v2/note/collect/page', board: '/api/sns/web/v1/board/note', boards: '/api/sns/web/v1/board/user'};
     let selfId = null;
+    let userMe = null;
     let stopped;
     const tasks = new Set();
     page.on('response', response => {
@@ -256,7 +257,12 @@ async function collect(input) {
         const task = (async () => {
           try {
             const payload = JSON.parse(await response.text());
-            if (payload?.data?.guest === false && idPattern.test(payload.data.user_id || '')) selfId = payload.data.user_id;
+            const data = payload?.data;
+            if (data && typeof data === 'object') {
+              userMe = {guest: data.guest, user_id: typeof data.user_id === 'string' ? data.user_id : '',
+                nickname: typeof data.nickname === 'string' ? data.nickname : (typeof data.name === 'string' ? data.name : '')};
+            }
+            if (data?.guest === false && idPattern.test(data.user_id || '')) selfId = data.user_id;
           } catch {}
         })();
         tasks.add(task);
@@ -291,6 +297,29 @@ async function collect(input) {
     });
     let response;
     const wait = {waitUntil: 'domcontentloaded', timeout: Math.min(30000, input.timeout * 1000)};
+    if (input.action === 'status') {
+      // Session check: only reads the site's own user/me response; never writes the session file.
+      const res = await page.goto('https://www.xiaohongshu.com/explore', wait);
+      if (res) statusGuard(res.status(), res.headers()['retry-after']);
+      const until = Math.min(deadline, startedAt + 20000);
+      let wall = false;
+      let blocked = false;
+      while (Date.now() < until) {
+        if (userMe) break;
+        blocked = page.url().includes('/website-login/error');
+        if (blocked) break;
+        if (Date.now() - startedAt > 2500 && await page.getByText(/扫码登录|手机号登录|新用户可直接登录/).first().isVisible().catch(() => false)) {
+          wall = true;
+          break;
+        }
+        await page.waitForTimeout(250);
+      }
+      if (userMe?.guest === false && idPattern.test(userMe.user_id)) {
+        return {logged_in: true, checked: 'user_me', user_id: userMe.user_id, nickname: userMe.nickname.slice(0, 80)};
+      }
+      return {logged_in: false, checked: userMe ? 'guest' : blocked ? 'risk_control' : wall ? 'login_wall' : 'timeout',
+        user_id: '', nickname: ''};
+    }
     if (input.action === 'detail' || input.action === 'list') {
       const url = input.action === 'detail'
         ? 'https://www.xiaohongshu.com/explore/' + input.id + '?xsec_token=' + encodeURIComponent(token) + '&xsec_source=' + source

@@ -76,7 +76,7 @@ def parse_profile(url: str, platform=None):
 
 # 只允许保存内容字段；上游其他字段在日志、模型请求和持久化前丢弃。
 CONTENT_FIELDS = {'platform', 'platform_work_id', 'original_url', 'title', 'body_text',
-                  'hashtags', 'published_at', 'content_type'}
+                  'hashtags', 'published_at', 'content_type', 'author'}
 
 
 def content_whitelist(payload):

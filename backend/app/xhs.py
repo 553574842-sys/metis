@@ -64,8 +64,9 @@ class BrowserXhsAdapter:
         if not settings.platform_requests_enabled or settings.adapter_xhs_mode != 'browser':
             raise ProcessingError('ACCESS_NOT_CONFIGURED', '小红书本机采集尚未启用。', False, severe=True)
 
-    def _request(self, action, identity, cursor=None):
-        self._enabled()
+    def _request(self, action, identity, cursor=None, require_enabled=True):
+        if require_enabled:
+            self._enabled()
         node = shutil.which(settings.xhs_node_path)
         if not node:
             raise ProcessingError('BROWSER_RUNTIME_MISSING', _MESSAGES['BROWSER_RUNTIME_MISSING'], False, severe=True)
@@ -206,15 +207,54 @@ class BrowserXhsAdapter:
         self._cache[work_ref] = [{'asset_type': item.get('asset_type'), 'order': order,
                                  'urls': [url for url in item['urls'] if isinstance(url, str)]}
                                 for order, item in enumerate(media)]
+        author = raw.get('author') if isinstance(raw.get('author'), dict) else {}
         return content_whitelist({'platform': 'xiaohongshu', 'platform_work_id': work_ref, 'original_url': original,
                                   'title': raw.get('title', ''), 'body_text': raw.get('body_text', ''),
-                                  'hashtags': raw.get('hashtags', []), 'content_type': raw['content_type'], 'published_at': published})
+                                  'hashtags': raw.get('hashtags', []), 'content_type': raw['content_type'], 'published_at': published,
+                                  'author': {'id': str(author.get('id', ''))[:64], 'name': str(author.get('name', ''))[:100]}})
 
     def obtain_authorized_media(self, work_ref):
         self._enabled()
         if work_ref not in self._cache:
             self.fetch_work_detail(work_ref)
         return self._cache[work_ref]
+
+    def session_status(self, verify=True):
+        """检查项目独立会话的登录状态；verify=False 只检查会话文件是否存在。"""
+        path = settings.xhs_session_file
+        exists = path.is_file()
+        saved_at = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat() if exists else None
+        result = {'session_exists': exists, 'session_saved_at': saved_at, 'verified': False, 'logged_in': False}
+        if not exists:
+            result['checked'] = 'session_file_missing'
+            return result
+        if not verify:
+            result['checked'] = 'session_file_present'
+            return result
+        raw = self._request('status', '', require_enabled=False)
+        checked = raw.get('checked') if isinstance(raw.get('checked'), str) and re.fullmatch(r'\w{1,30}', raw['checked']) else ''
+        logged = raw.get('logged_in') is True
+        result.update({'verified': True, 'logged_in': logged, 'checked': checked or ('user_me' if logged else 'not_logged_in')})
+        if logged and isinstance(raw.get('user_id'), str) and _ID.fullmatch(raw['user_id']):
+            result['user_id'] = raw['user_id']
+        if logged and isinstance(raw.get('nickname'), str) and raw['nickname']:
+            result['nickname'] = raw['nickname'][:80]
+        return result
+
+    def note_detail(self, ref):
+        """实时读取单条笔记详情与媒体地址；ref 可为笔记链接/分享文案或 24 位笔记 ID。"""
+        self._enabled()
+        value = (ref or '').strip()
+        if re.search(r'https://(?:www\.xiaohongshu\.com|xiaohongshu\.com|xhslink\.com)/', value):
+            work_ref = self.normalize_source_url(value)['platform_work_id']
+        elif _ID.fullmatch(value):
+            work_ref = value
+        else:
+            raise ProcessingError('SOURCE_URL_INVALID', '请提供小红书笔记链接或 24 位笔记 ID。', False)
+        detail = self.fetch_work_detail(work_ref)
+        media = self.obtain_authorized_media(work_ref)
+        published = detail.get('published_at')
+        return {**detail, 'published_at': published.isoformat() if isinstance(published, datetime) else None, 'media': media}
 
     def classify_error(self, error):
         return error.code if isinstance(error, ProcessingError) else 'PLATFORM_BROWSER_FAILED'

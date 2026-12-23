@@ -178,8 +178,10 @@ test('extractListState slices first page by num and checks creator', () => {
 test('validateInput accepts favorites actions and requires board id', () => {
   validateInput({...baseInput, action: 'collect', id: ''});
   validateInput({...baseInput, action: 'boards'});
+  validateInput({...baseInput, action: 'status', id: ''});
   validateInput({...baseInput, action: 'board', id: NOTE});
   assert.equal(codeOf(() => validateInput({...baseInput, action: 'board', id: 'abc'})), 'COLLECTOR_INPUT_INVALID');
+  assert.equal(codeOf(() => validateInput({...baseInput, action: 'status', channel: 'firefox'})), 'COLLECTOR_INPUT_INVALID');
   assert.equal(codeOf(() => validateInput({...baseInput, action: 'unknown'})), 'COLLECTOR_INPUT_INVALID');
 });
 

@@ -10,7 +10,7 @@
 
 收藏和学习可以跨不同账号、主题和内容形式。遇到实际问题时，你可以按关键词或问题找回学过的内容，比较不同创作者的观点和做法，再查原作品判断哪些适合用在手头的任务里。
 
-> **小红书能力现状**：已实现与抖音相同路线的本机浏览器采集（创作者主页扫描与分页、图文/视频笔记详情、媒体下载、贴链接采集、收藏夹采集），通过项目独立登录会话访问，不逆向平台签名。已完成真实平台初步验证（登录、扫描、详情与媒体下载）；采集使用有头浏览器窗口，遇到平台验证或限制会停止。启用方式：运行 `node scripts/xhs-login.cjs chrome`（或 msedge）完成登录，在 `.env` 中设置 `ADAPTER_XHS_MODE=browser` 与 `PLATFORM_REQUESTS_ENABLED=true` 后重启。**采集自己的收藏夹**：在「账号管理 → 添加账号」粘贴你的收藏页链接（`…/user/profile/你的ID?tab=fav`）采集全部收藏，或粘贴收藏专辑链接（`…/board/ID`）采集单个收藏夹；`GET /api/v1/xhs/boards` 可列出已登录账号的收藏专辑。站内搜索仍未实现，也可继续手动导入素材。
+> **小红书能力现状**：已实现与抖音相同路线的本机浏览器采集（创作者主页扫描与分页、图文/视频笔记详情、媒体下载、贴链接采集、收藏夹采集），通过项目独立登录会话访问，不逆向平台签名。已完成真实平台初步验证（登录、扫描、详情与媒体下载）；采集使用有头浏览器窗口，遇到平台验证或限制会停止。启用方式：运行 `node scripts/xhs-login.cjs chrome`（或 msedge）完成登录，在 `.env` 中设置 `ADAPTER_XHS_MODE=browser` 与 `PLATFORM_REQUESTS_ENABLED=true` 后重启。**采集自己的收藏夹**：在「账号管理 → 添加账号」粘贴你的收藏页链接（`…/user/profile/你的ID?tab=fav`）采集全部收藏，或粘贴收藏专辑链接（`…/board/ID`）采集单个收藏夹；`GET /api/v1/xhs/boards` 可列出已登录账号的收藏专辑。站内搜索仍未实现，也可继续手动导入素材。也可通过 MCP Server（`scripts/xhs-mcp.cjs`）在 Claude Code / Codex / Cursor 等 agent 中使用，见下文「在 AI Agent（MCP）中使用」。
 
 ## 打开 Metis 后怎么用
 
@@ -33,6 +33,48 @@
 当前 Windows 预览版通过「手动导入素材」添加抖音视频、小红书图文或其他本地资料。有原作品链接的话，可以随素材一起填写。**贴链接自动采集和神经元脑图需要另行接入。**
 
 要用 AI 分析自己的素材，先启动一次 Metis，再关闭启动窗口。打开解压目录生成的 `.env`，参照同目录的 `.env.example` 填写模型服务、模型名和密钥，将 `CLOUD_CALLS_ENABLED` 设为 `true`，然后重新启动。分析时，待处理内容会发给你配置的模型服务，费用按该服务计费。
+
+## 在 AI Agent（MCP）中使用
+
+Metis 自带 MCP Server `scripts/xhs-mcp.cjs`（stdio、零 npm 依赖），把小红书采集和知识库检索暴露成工具，Claude Code、Codex、Cursor 等支持 MCP 的 agent 配一行即可调用：
+
+| 工具 | 作用 |
+| --- | --- |
+| `xhs_login_status` | 检查项目独立的小红书登录会话是否有效 |
+| `xhs_list_boards` | 列出已登录账号的收藏专辑（收藏夹） |
+| `xhs_scan_creator` | 采集创作者主页、我的收藏页（`?tab=fav`）或收藏专辑（`/board/<id>`） |
+| `xhs_capture_link` | 采集单条笔记链接并入库分析 |
+| `xhs_get_detail` | 查看 Metis 作品详情，或实时读取一条笔记的标题、正文与媒体地址 |
+| `xhs_search_knowledge` | 在知识库中检索知识条目 |
+| `xhs_ask` | 向知识库提问并返回带引用的回答 |
+
+前提：
+
+1. 本机已启动 Metis，默认地址 `http://127.0.0.1:8000`。MCP Server 与小红书浏览器采集脚本随源码提供（先 `.\scripts\init.ps1`，再 `.\scripts\start.ps1`）；`v0.1.0-preview` 便携包不包含这些脚本。
+2. `.env.local` 中 `LOCAL_PASSWORDLESS=true`（MCP 默认走本机免密），并已设置 `ADAPTER_XHS_MODE=browser`、`PLATFORM_REQUESTS_ENABLED=true`。
+3. 在本机运行一次 `node scripts/xhs-login.cjs chrome`（或 `msedge`），在弹出的有头浏览器窗口里完成小红书登录。平台风控不允许无头登录，这一步需要本人操作，无法由 agent 代劳。
+
+配置（把路径换成你的 Metis 目录，Windows 下建议用正斜杠）：
+
+- **Claude Code**：`claude mcp add metis-xhs -- node D:\path\to\metis\scripts\xhs-mcp.cjs`，或在项目 `.mcp.json` 中：
+
+```json
+{"mcpServers": {"metis-xhs": {"command": "node", "args": ["D:/path/to/metis/scripts/xhs-mcp.cjs"], "env": {"METIS_URL": "http://127.0.0.1:8000"}}}}
+```
+
+- **Cursor**：把同样的 JSON 写入 `~/.cursor/mcp.json`（或项目 `.cursor/mcp.json`）。
+- **Codex**：在 `~/.codex/config.toml` 中：
+
+```toml
+[mcp_servers.metis-xhs]
+command = "node"
+args = ["D:/path/to/metis/scripts/xhs-mcp.cjs"]
+env = { METIS_URL = "http://127.0.0.1:8000" }
+```
+
+可选环境变量：`METIS_URL`（默认 `http://127.0.0.1:8000`）、`METIS_PASSWORD`（本机免密不可用时填 `.env` 里的管理员密码）。
+
+采集仍由 Metis 服务在你的电脑上以有头浏览器运行，agent 只负责发起任务和读取结果；收藏夹只能读取当前登录账号自己的数据。例如可以对 agent 说：「用 xhs_list_boards 看看我的收藏专辑，再用 xhs_scan_creator 采集『巴黎机位』」。
 
 ## 资料和配置存在哪里
 
