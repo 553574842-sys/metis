@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     douyin_node_path: str = 'node'
     douyin_session_file: Path = ROOT / 'runtime' / 'douyin-session.json'
     douyin_browser_timeout: int = Field(default=60, ge=5, le=120)
+    xhs_browser_channel: str = 'msedge'
+    xhs_node_path: str = 'node'
+    xhs_session_file: Path = ROOT / 'runtime' / 'xhs-session.json'
+    xhs_token_file: Path = ROOT / 'runtime' / 'xhs-note-tokens.json'
+    xhs_browser_timeout: int = Field(default=60, ge=5, le=120)
     report_hour: int = Field(default=23, ge=0, le=23)
     report_minute: int = Field(default=55, ge=0, le=59)
     min_free_space_mb: int = 256

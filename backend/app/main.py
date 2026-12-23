@@ -199,8 +199,14 @@ def add_creator(db, payload):
         mode = 'real'
     if mode == 'browser':
         mode = 'real'
+    default_name = parsed['platform_creator_id'][:18]
+    if parsed['platform'] == 'xiaohongshu':
+        if parsed['platform_creator_id'] == 'favorites':
+            default_name = '我的小红书收藏'
+        elif parsed['platform_creator_id'].startswith('board:'):
+            default_name = '小红书收藏专辑'
     creator = Creator(**parsed, profile_url=payload.profile_url,
-                      display_name=payload.display_name or ('模拟账号 · ' if mode == 'mock' else '')+parsed['platform_creator_id'][:18],
+                      display_name=payload.display_name or ('模拟账号 · ' if mode == 'mock' else '')+default_name,
                       source_mode=mode, next_check_at=now()+timedelta(hours=24))
     db.add(creator)
     try:
@@ -226,6 +232,13 @@ def creator_add(payload: CreatorInput, request: Request, db=Depends(get_db)):
 
 class Batch(BaseModel):
     text: str = Field(max_length=200000)
+
+
+@api.get('/xhs/boards')
+def xhs_favorite_boards():
+    # 列出已登录小红书账号的收藏专辑（收藏夹），便于粘贴 /board/<id> 链接采集。
+    from .xhs import BrowserXhsAdapter
+    return {'items': BrowserXhsAdapter().list_boards()}
 
 
 @api.post('/creators/import', dependencies=[Depends(admin)])
@@ -285,7 +298,10 @@ def creator_resume(identity: str, request: Request, db=Depends(get_db)):
 
 
 def release_unconfigured_jobs(db, creator):
-    if creator.platform == 'douyin' and settings.platform_requests_enabled and settings.adapter_douyin_mode == 'browser':
+    browser_ready = settings.platform_requests_enabled and (
+        (creator.platform == 'douyin' and settings.adapter_douyin_mode == 'browser')
+        or (creator.platform == 'xiaohongshu' and settings.adapter_xhs_mode == 'browser'))
+    if browser_ready:
         for job in db.scalars(select(Job).where(Job.creator_id == creator.id, Job.state == 'blocked',
                                                Job.last_error_code == 'ACCESS_NOT_CONFIGURED')):
             job.state = 'canceled'

@@ -10,7 +10,7 @@ Build a collection organized by creator. Metis analyzes narration and visuals in
 
 Search across creators, topics, and formats. When you have a question, find relevant material, compare approaches, and check the original work before applying what you learned.
 
-> **Xiaohongshu status**: You can manually import material and search knowledge already in your local library. Live platform search, creator-work collection, and automatic capture from links have no working integration or successful live verification. Mock tests cover the local workflow only.
+> **Xiaohongshu status**: A local-browser collector following the same route as Douyin is implemented (creator-profile scans with pagination, image/video note detail, media download, capture from links, favorites capture), using a project-owned login session without reverse-engineering platform signatures. Initial live-platform verification is done (login, scans, detail and media download); collection runs in a headed browser window and stops on platform verification or restrictions. To enable: run `node scripts/xhs-login.cjs chrome` (or msedge) to sign in, set `ADAPTER_XHS_MODE=browser` and `PLATFORM_REQUESTS_ENABLED=true` in `.env`, then restart. **Capturing your own favorites**: paste your favorites page link (`…/user/profile/<your-id>?tab=fav`) in Creators → Add to capture all collected notes, or a favorites album link (`…/board/<id>`) to capture one album; `GET /api/v1/xhs/boards` lists the signed-in account's albums. Live platform search is still not implemented, and manual import remains available.
 
 ## Using Metis
 

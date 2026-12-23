@@ -53,22 +53,26 @@ def assert_owner(db, job):
 
 
 def enqueue_link_capture(db, share_text):
-    from .adapters import DouyinAdapter
-    link = DouyinAdapter().normalize_source_url(share_text)
-    existing = db.scalar(select(Work).where(Work.platform == 'douyin', Work.platform_work_id == link['platform_work_id']))
+    import re
+    from .adapters import DouyinAdapter, XiaohongshuAdapter
+    is_xhs = re.search(r'https://(?:www\.xiaohongshu\.com|xiaohongshu\.com|xhslink\.com)/', share_text)
+    platform = 'xiaohongshu' if is_xhs else 'douyin'
+    adapter = XiaohongshuAdapter() if is_xhs else DouyinAdapter()
+    link = adapter.normalize_source_url(share_text)
+    existing = db.scalar(select(Work).where(Work.platform == platform, Work.platform_work_id == link['platform_work_id']))
     if existing:
         return {'work_id': existing.id, 'existing': True, 'processing_state': existing.processing_state}
-    creator = db.scalar(select(Creator).where(Creator.normalized_profile_url == 'capture:douyin'))
+    creator = db.scalar(select(Creator).where(Creator.normalized_profile_url == 'capture:' + platform))
     if not creator:
-        creator = Creator(platform='douyin', profile_url='', normalized_profile_url='capture:douyin',
-                          display_name='链接采集 · 抖音', source_mode='real', tracking_state='stopped',
+        creator = Creator(platform=platform, profile_url='', normalized_profile_url='capture:' + platform,
+                          display_name='链接采集 · ' + ('小红书' if is_xhs else '抖音'), source_mode='real', tracking_state='stopped',
                           access_state='single_capture', history_scan_state='not_applicable')
         db.add(creator)
         db.flush()
         creator.next_check_at = None
-    work = Work(creator_id=creator.id, platform='douyin', platform_work_id=link['platform_work_id'],
+    work = Work(creator_id=creator.id, platform=platform, platform_work_id=link['platform_work_id'],
                 original_url=link['original_url'], canonical_url=link['canonical_url'], title='等待获取作品内容',
-                content_type='video', source_mode='real', processing_state='pending_capture',
+                content_type='image' if is_xhs else 'video', source_mode='real', processing_state='pending_capture',
                 rights_statement='用户主动提交的公开作品链接；通过项目独立浏览器会话访问，受平台实际访问条件约束。')
     db.add(work)
     db.flush()

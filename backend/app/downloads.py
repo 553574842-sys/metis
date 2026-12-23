@@ -15,7 +15,8 @@ from .config import settings
 from .media import under, check_space, add_asset
 
 _MEDIA_DOMAINS = {'douyinvod.com', 'zjcdn.com', 'bytecdn.cn', 'bytecdn.com', 'douyinpic.com',
-                  'douyinstatic.com', 'byteimg.com', 'ibytedtos.com', 'snssdk.com', 'amemv.com', 'douyin.com'}
+                  'douyinstatic.com', 'byteimg.com', 'ibytedtos.com', 'snssdk.com', 'amemv.com', 'douyin.com',
+                  'xhscdn.com', 'xiaohongshu.com'}
 
 
 def public_media_url(url):
@@ -35,7 +36,7 @@ def public_media_url(url):
     return url
 
 
-def download(url, destination, maximum_bytes=None):
+def download(url, destination, maximum_bytes=None, referer='https://www.douyin.com/'):
     destination = Path(destination)
     under(settings.data_dir, destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -46,7 +47,7 @@ def download(url, destination, maximum_bytes=None):
     started = time.monotonic()
     try:
         with httpx.Client(trust_env=False, follow_redirects=False, timeout=httpx.Timeout(30, connect=10),
-                          headers={'Referer': 'https://www.douyin.com/', 'User-Agent': 'Mozilla/5.0'}) as client:
+                          headers={'Referer': referer, 'User-Agent': 'Mozilla/5.0'}) as client:
             for _ in range(6):
                 public_media_url(url)
                 with client.stream('GET', url) as response:
@@ -112,7 +113,8 @@ def capture_media(db, work, descriptors):
         root = settings.data_dir / ('temporary_video' if work.content_type == 'video' else 'images') / work.id
         target = root / ('original.mp4' if work.content_type == 'video' else f'{order}.img')
         if not target.exists():
-            download(candidates[0], target, maximum_bytes=maximum-total_bytes)
+            referer = 'https://www.xiaohongshu.com/' if work.platform == 'xiaohongshu' else 'https://www.douyin.com/'
+            download(candidates[0], target, maximum_bytes=maximum-total_bytes, referer=referer)
         total_bytes += target.stat().st_size
         if total_bytes > maximum:
             raise ProcessingError('MEDIA_TOO_LARGE', '整条作品的媒体总量超过配置上限。', False)
