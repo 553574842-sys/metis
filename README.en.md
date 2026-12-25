@@ -10,7 +10,7 @@ Build a collection organized by creator. Metis analyzes narration and visuals in
 
 Search across creators, topics, and formats. When you have a question, find relevant material, compare approaches, and check the original work before applying what you learned.
 
-> **Xiaohongshu status**: You can manually import material and search knowledge already in your local library. Live platform search, creator-work collection, and automatic capture from links have no working integration or successful live verification. Mock tests cover the local workflow only.
+> **Xiaohongshu status**: A local-browser collector following the same route as Douyin is implemented (creator-profile scans with pagination, image/video note detail, media download, capture from links, favorites capture), using a project-owned login session without reverse-engineering platform signatures. Initial live-platform verification is done (login, scans, detail and media download); collection runs in a headed browser window and stops on platform verification or restrictions. To enable: run `node scripts/xhs-login.cjs chrome` (or msedge) to sign in, set `ADAPTER_XHS_MODE=browser` and `PLATFORM_REQUESTS_ENABLED=true` in `.env`, then restart. **Capturing your own favorites**: paste your favorites page link (`…/user/profile/<your-id>?tab=fav`) in Creators → Add to capture all collected notes, or a favorites album link (`…/board/<id>`) to capture one album; `GET /api/v1/xhs/boards` lists the signed-in account's albums. Live platform search is still not implemented, and manual import remains available. An MCP server (`scripts/xhs-mcp.cjs`) exposes these capabilities to Claude Code / Codex / Cursor; see "Use from AI agents (MCP)" below.
 
 ## Using Metis
 
@@ -33,6 +33,48 @@ The first launch creates a local library with fictional samples. You can explore
 In the Windows preview, import local Douyin videos, Xiaohongshu posts, or other material through **手动导入素材**. Add the original URL when you have it. Automatic collection from links and the Personal Brain integration require separate setup.
 
 To analyze your own material with AI, launch Metis once, then close the launcher. Open the generated `.env` file and use `.env.example` to configure your provider, models, and API key. Set `CLOUD_CALLS_ENABLED=true` and restart. Metis sends material to the provider you configure, and that provider's charges apply.
+
+## Use from AI agents (MCP)
+
+Metis ships an MCP server (`scripts/xhs-mcp.cjs`, stdio, no npm dependencies) that exposes Xiaohongshu capture and knowledge retrieval as tools for MCP-capable agents such as Claude Code, Codex, and Cursor:
+
+| Tool | Purpose |
+| --- | --- |
+| `xhs_login_status` | Check whether the project-owned Xiaohongshu login session is valid |
+| `xhs_list_boards` | List the signed-in account's favorites albums |
+| `xhs_scan_creator` | Capture a creator profile, your favorites page (`?tab=fav`), or a favorites album (`/board/<id>`) |
+| `xhs_capture_link` | Capture a single note link into the library |
+| `xhs_get_detail` | Read a stored work, or a live note by link or 24-char ID |
+| `xhs_search_knowledge` | Search analyzed knowledge items |
+| `xhs_ask` | Ask a question and get an answer with citations |
+
+Prerequisites:
+
+1. Metis is running on this machine, by default at `http://127.0.0.1:8000`. The MCP server and Xiaohongshu browser collectors ship with the source tree (run `.\scripts\init.ps1`, then `.\scripts\start.ps1`); the `v0.1.0-preview` portable package does not include these scripts.
+2. `.env.local` has `LOCAL_PASSWORDLESS=true` (used by the MCP server), plus `ADAPTER_XHS_MODE=browser` and `PLATFORM_REQUESTS_ENABLED=true`.
+3. Run `node scripts/xhs-login.cjs chrome` (or `msedge`) once on this machine and sign in to Xiaohongshu in the headed browser window. The platform blocks headless sign-in, so this step is manual.
+
+Configuration (replace the path with your Metis folder; use forward slashes on Windows):
+
+- **Claude Code**: `claude mcp add metis-xhs -- node D:\path\to\metis\scripts\xhs-mcp.cjs`, or a project `.mcp.json`:
+
+```json
+{"mcpServers": {"metis-xhs": {"command": "node", "args": ["D:/path/to/metis/scripts/xhs-mcp.cjs"], "env": {"METIS_URL": "http://127.0.0.1:8000"}}}}
+```
+
+- **Cursor**: add the same JSON to `~/.cursor/mcp.json` (or `.cursor/mcp.json` in a project).
+- **Codex**: add to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.metis-xhs]
+command = "node"
+args = ["D:/path/to/metis/scripts/xhs-mcp.cjs"]
+env = { METIS_URL = "http://127.0.0.1:8000" }
+```
+
+Optional environment variables: `METIS_URL` (default `http://127.0.0.1:8000`) and `METIS_PASSWORD` (admin password from `.env`, only needed when local passwordless access is off).
+
+Capture still runs in a headed browser on your computer inside the Metis service; the agent only starts tasks and reads results, and favorites can only be read from the signed-in account.
 
 ## Local data
 

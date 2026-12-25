@@ -27,7 +27,6 @@ export function ReflectionPanel({ workId }: { workId: string }) {
       {(!item || item.context_stale || ['blocked', 'exhausted'].includes(item.status)) && <button className="button small" disabled={busy || !result.data?.enabled} onClick={() => void start()}>{busy ? '正在排队…' : item?.context_stale ? '结合新背景学习' : '开始深入学习'}</button>}
     </div>
     <ErrorBox error={error || result.error} />
-    {!item && <p className="muted text-sm">不限主题，进一步判断前提、联系旧知识，形成可验证的行动。</p>}
     {!item && result.data?.mode === 'configured' && <p className="muted text-sm">使用已配置 AI 的文字模型，会增加文字分析调用。</p>}
     {item?.error && item.status !== 'completed' && <p role="status" className="muted text-sm">{item.error}</p>}
     {item?.output.summary && <><p>{item.output.summary}</p><Badge tone="subtle">AI 推论 · 待验证</Badge><span className="muted text-sm"> 未进行外网核实</span>
@@ -46,7 +45,7 @@ export function ReflectionPanel({ workId }: { workId: string }) {
       </details>)}
       {Boolean(item.output.open_questions?.length) && <details><summary>待确认的问题</summary><ul>{item.output.open_questions!.map((question, index) => <li key={index}>{question}</li>)}</ul></details>}
     </>}
-    <details className="reflection-context"><summary>用于联系你的背景和目标</summary><p className="muted text-sm">每行一条已确认信息。主题不限，缺少关联时会保留通用启发。</p>
+    <details className="reflection-context"><summary>用于联系你的背景和目标</summary><p className="muted text-sm">每行一条已确认信息。</p>
       <ErrorBox error={context.error} />
       <form onSubmit={async event => { event.preventDefault(); setBusy(true); setError(''); try { await post('/learning/context', { notes: notes ?? context.data?.notes ?? '' }); setNotes(null); context.reload(); result.reload() } catch (e) { setError((e as Error).message) } finally { setBusy(false) } }}>
         <label>已确认的背景和目标<textarea rows={4} maxLength={2400} value={notes ?? context.data?.notes ?? ''} onChange={event => setNotes(event.target.value)} /></label><button className="button small" disabled={busy}>保存背景</button>

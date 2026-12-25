@@ -17,11 +17,12 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from PIL import Image
-from sqlalchemy import select, func, text
+from sqlalchemy import select, func, text, exists
 from sqlalchemy.exc import IntegrityError
-from .config import settings, ROOT
+from .config import settings, ROOT, BUNDLE
+from . import settings_store, platform_auth, account
 from .db import get_db, Session, now, utc
-from .models import Creator, Scan, Work, Asset, Analysis, Segment, Knowledge, Relation, Job, Attempt, Alert, Report, Backup, Key, Principal, Audit, ServiceHeartbeat
+from .models import Creator, Scan, Work, Asset, Analysis, Segment, Knowledge, Relation, Job, Attempt, Alert, Report, Backup, Key, Principal, Audit, ServiceHeartbeat, WorkTextSource
 from .schemas import CreatorInput, Question, Comparison
 from .security import authenticate, admin, initialize_admin, create_session, password_matches, digest, direct_local_access
 from .adapters import parse_profile, safe_url, capabilities, ProcessingError
@@ -29,6 +30,7 @@ from .pipeline import enqueue, enqueue_scan, enqueue_link_capture
 from .jobs import local_supervisor
 from .knowledge import search, ask, compare, visual_record, visual_records
 from .media import free_space, check_space, under, add_asset
+from .xhs_favorites import FavoriteSyncInput as XhsFavoriteSyncInput, AutoBreakdownInput as XhsAutoBreakdownInput
 
 
 def record(row, exclude=()):
@@ -48,8 +50,14 @@ def get_or_404(db, model, identity):
 
 @asynccontextmanager
 async def lifespan(app):
+    settings_store.load_runtime_settings()
     with Session() as db:
         initialize_admin(db)
+    # Prepare local model and candidate caches before accepting interactive requests.
+    # Cloud configurations retain lazy loading to avoid startup API charges.
+    if settings.ai_provider == 'local' and settings.task_mode == 'local':
+        with Session() as db:
+            search(db, '检索启动预热', limit=1)
     stop = threading.Event()
     thread = None
     if settings.task_mode == 'local':
@@ -128,6 +136,8 @@ login_lock = threading.Lock()
 
 @app.post('/api/v1/auth/local')
 def local_login(request: Request, response: Response, db=Depends(get_db)):
+    if settings.account_required:
+        raise HTTPException(403, '请先登录 Metis 账号')
     if not direct_local_access(request):
         raise HTTPException(403, '本机免密入口仅限直接在本机访问')
     token, csrf = create_session(db, local=True)
@@ -137,6 +147,81 @@ def local_login(request: Request, response: Response, db=Depends(get_db)):
     audit(db, request, 'local_session', 'session')
     db.commit()
     return {'name': 'local', 'csrf_token': csrf}
+
+
+class AccountRegister(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=8, max_length=200)
+    name: str = Field(default='', max_length=60)
+
+
+class AccountLogin(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=200)
+
+
+def _check_account_origin(request: Request):
+    origin = request.headers.get('origin')
+    if origin and origin not in settings.allowed_origins.split(','):
+        raise HTTPException(403, '登录来源未获授权')
+
+
+def _open_account_session(user: dict, request: Request, response: Response, db) -> dict:
+    token, csrf = create_session(db, name='account:' + str(user.get('email') or user.get('id') or 'user'))
+    response.set_cookie('atlas_session', token, httponly=True, secure=settings.cookie_secure, samesite='strict', max_age=43200)
+    response.set_cookie('atlas_csrf', csrf, secure=settings.cookie_secure, samesite='strict', max_age=43200)
+    request.state.actor = 'account:' + str(user.get('email') or 'user')
+    audit(db, request, 'account_session', 'session', user.get('id'))
+    db.commit()
+    return {'user': user, 'csrf_token': csrf}
+
+
+@app.get('/api/v1/account/config')
+def account_config():
+    return {'required': settings.account_required, 'server_configured': bool(account.server_url())}
+
+
+@app.post('/api/v1/account/register')
+def account_register(payload: AccountRegister, request: Request, response: Response, db=Depends(get_db)):
+    _check_account_origin(request)
+    user = account.register(payload.email, payload.password, payload.name)
+    return _open_account_session(user, request, response, db)
+
+
+@app.post('/api/v1/account/login')
+def account_login(payload: AccountLogin, request: Request, response: Response, db=Depends(get_db)):
+    _check_account_origin(request)
+    user = account.login(payload.email, payload.password)
+    return _open_account_session(user, request, response, db)
+
+
+@app.post('/api/v1/account/restore')
+def account_restore(request: Request, response: Response, db=Depends(get_db)):
+    _check_account_origin(request)
+    user = account.verify_saved()
+    if not user:
+        raise HTTPException(401, '请先登录 Metis 账号')
+    return _open_account_session(user, request, response, db)
+
+
+@app.get('/api/v1/account/status')
+def account_status():
+    stored = account.stored_user()
+    if not account.server_url():
+        return {'configured': False, 'required': settings.account_required, 'logged_in': False, 'user': stored}
+    user = account.verify_saved() if stored else None
+    return {'configured': True, 'required': settings.account_required, 'logged_in': bool(user), 'user': user}
+
+
+@app.post('/api/v1/account/logout')
+def account_logout(request: Request, response: Response, db=Depends(get_db), key=Depends(authenticate)):
+    account.logout()
+    key.revoked_at = now()
+    db.merge(key)
+    db.commit()
+    response.delete_cookie('atlas_session')
+    response.delete_cookie('atlas_csrf')
+    return {'status': 'logged_out'}
 
 
 @app.post('/api/v1/auth/login')
@@ -173,7 +258,8 @@ api = APIRouter(prefix='/api/v1', dependencies=[Depends(authenticate)])
 @api.get('/auth/me')
 def me(request: Request, key=Depends(authenticate)):
     return {'name': key.name, 'scope': key.scope, 'source_mode': settings.ai_provider, 'timezone': settings.app_timezone,
-            'local_passwordless': direct_local_access(request)}
+            'local_passwordless': direct_local_access(request),
+            'account': account.stored_user() if settings.account_server_url else None}
 
 
 @api.post('/auth/logout')
@@ -199,8 +285,14 @@ def add_creator(db, payload):
         mode = 'real'
     if mode == 'browser':
         mode = 'real'
+    default_name = parsed['platform_creator_id'][:18]
+    if parsed['platform'] == 'xiaohongshu':
+        if parsed['platform_creator_id'] == 'favorites':
+            default_name = '我的小红书收藏'
+        elif parsed['platform_creator_id'].startswith('board:'):
+            default_name = '小红书收藏专辑'
     creator = Creator(**parsed, profile_url=payload.profile_url,
-                      display_name=payload.display_name or ('模拟账号 · ' if mode == 'mock' else '')+parsed['platform_creator_id'][:18],
+                      display_name=payload.display_name or ('模拟账号 · ' if mode == 'mock' else '')+default_name,
                       source_mode=mode, next_check_at=now()+timedelta(hours=24))
     db.add(creator)
     try:
@@ -226,6 +318,27 @@ def creator_add(payload: CreatorInput, request: Request, db=Depends(get_db)):
 
 class Batch(BaseModel):
     text: str = Field(max_length=200000)
+
+
+@api.get('/xhs/boards')
+def xhs_favorite_boards():
+    # 列出已登录小红书账号的收藏专辑（收藏夹），便于粘贴 /board/<id> 链接采集。
+    from .xhs import BrowserXhsAdapter
+    return {'items': BrowserXhsAdapter().list_boards()}
+
+
+@api.get('/xhs/session')
+def xhs_session_status(verify: bool=True):
+    # 检查项目独立的小红书登录会话；verify=true 时会短暂打开浏览器向平台确认登录状态。
+    from .xhs import BrowserXhsAdapter
+    return BrowserXhsAdapter().session_status(verify=verify)
+
+
+@api.get('/xhs/note')
+def xhs_note_detail(ref: str=''):
+    # 实时读取单条小红书笔记详情（标题、正文、话题、作者与媒体地址）；ref 可为笔记链接或 24 位笔记 ID。
+    from .xhs import BrowserXhsAdapter
+    return BrowserXhsAdapter().note_detail(ref)
 
 
 @api.post('/creators/import', dependencies=[Depends(admin)])
@@ -285,7 +398,10 @@ def creator_resume(identity: str, request: Request, db=Depends(get_db)):
 
 
 def release_unconfigured_jobs(db, creator):
-    if creator.platform == 'douyin' and settings.platform_requests_enabled and settings.adapter_douyin_mode == 'browser':
+    browser_ready = settings.platform_requests_enabled and (
+        (creator.platform == 'douyin' and settings.adapter_douyin_mode == 'browser')
+        or (creator.platform == 'xiaohongshu' and settings.adapter_xhs_mode == 'browser'))
+    if browser_ready:
         for job in db.scalars(select(Job).where(Job.creator_id == creator.id, Job.state == 'blocked',
                                                Job.last_error_code == 'ACCESS_NOT_CONFIGURED')):
             job.state = 'canceled'
@@ -315,12 +431,27 @@ def scans(identity: str, db=Depends(get_db)):
 
 
 @api.get('/works')
-def works(q: str='', creator_id: str='', platform: str='', state: str='', date_from: str='', date_to: str='',
+def works(q: str='', creator_id: str='', platform: str='', state: str='', hook_lab: str='', date_from: str='', date_to: str='',
           limit: int=30, offset: int=0, db=Depends(get_db)):
     query = select(Work, Creator.display_name).join(Creator, Work.creator_id == Creator.id)
     for value, col in [(creator_id, Work.creator_id), (platform, Work.platform), (state, Work.processing_state)]:
         if value:
             query = query.where(col == value)
+    if hook_lab:
+        from .models import HookLabAnalysis
+        completed = exists(select(HookLabAnalysis.id).where(
+            HookLabAnalysis.work_id == Work.id,
+            HookLabAnalysis.analysis_id == Work.current_analysis_id,
+            HookLabAnalysis.status == 'completed'))
+        pending = exists(select(Job.id).where(
+            Job.work_id == Work.id, Job.job_type == 'hook_lab',
+            Job.state.in_(['queued', 'running', 'waiting'])))
+        if hook_lab == 'completed':
+            query = query.where(completed)
+        elif hook_lab == 'pending':
+            query = query.where(pending)
+        elif hook_lab == 'none':
+            query = query.where(~completed, ~pending)
     if q:
         query = query.where(Work.title.contains(q) | Work.body_text.contains(q))
     if date_from:
@@ -328,9 +459,34 @@ def works(q: str='', creator_id: str='', platform: str='', state: str='', date_f
     if date_to:
         query = query.where(Work.published_at < datetime.fromisoformat(date_to).replace(tzinfo=ZoneInfo(settings.app_timezone))+timedelta(days=1))
     total = db.scalar(select(func.count()).select_from(query.subquery()))
-    rows = db.execute(query.order_by(Work.discovered_at.desc()).limit(max(1,min(limit,100))).offset(max(0,offset)))
-    return {'items': [{**record(x, ('temporary_video','media_context')), 'creator': name,
-                      'analysis_mode': x.media_context.get('provider', 'pending')} for x, name in rows], 'total': total}
+    rows = db.execute(query.order_by(Work.discovered_at.desc()).limit(max(1,min(limit,100))).offset(max(0,offset))).all()
+    items = [{**record(x, ('temporary_video','media_context')), 'creator': name,
+              'analysis_mode': x.media_context.get('provider', 'pending')} for x, name in rows]
+    if items:
+        from .models import HookLabAnalysis
+        ids = [item['id'] for item in items]
+        current = {item['id']: item.get('current_analysis_id') for item in items}
+        runs = db.execute(select(HookLabAnalysis.work_id, HookLabAnalysis.analysis_id, HookLabAnalysis.status)
+                          .where(HookLabAnalysis.work_id.in_(ids))).all()
+        completed = {work_id for work_id, analysis_id, status in runs
+                     if status == 'completed' and analysis_id == current.get(work_id)}
+        active = set(db.scalars(select(Job.work_id).where(Job.work_id.in_(ids), Job.job_type == 'hook_lab',
+                                                      Job.state.in_(['queued', 'running', 'waiting']))))
+        covers = {}
+        rank = {'cover': 0, 'image': 1, 'keyframe': 2}
+        assets = db.execute(select(Asset.work_id, Asset.id, Asset.asset_type, Asset.source_order)
+                            .where(Asset.work_id.in_(ids), Asset.asset_type.in_(list(rank)))
+                            .order_by(Asset.source_order)).all()
+        for work_id, asset_id, asset_type, order in assets:
+            key = (rank[asset_type], order)
+            if work_id not in covers or key < covers[work_id][0]:
+                covers[work_id] = (key, asset_id)
+        for item in items:
+            item['hook_lab_status'] = ('completed' if item['id'] in completed
+                                       else 'pending' if item['id'] in active else 'none')
+            chosen = covers.get(item['id'])
+            item['cover_url'] = f'/api/v1/assets/{chosen[1]}' if chosen else None
+    return {'items': items, 'total': total}
 
 
 @api.get('/works/{identity}')
@@ -339,6 +495,9 @@ def work_detail(identity: str, db=Depends(get_db)):
     run = db.get(Analysis, work.current_analysis_id) if work.current_analysis_id else None
     return {**record(work, ('temporary_video','media_context')), 'creator': db.get(Creator, work.creator_id).display_name,
             'assets': [{**record(x, ('file_path',)), 'url': f'/api/v1/assets/{x.id}'} for x in db.scalars(select(Asset).where(Asset.work_id==identity).order_by(Asset.asset_type, Asset.source_order))],
+            'text_sources': [record(x) for x in db.scalars(select(WorkTextSource).where(
+                WorkTextSource.work_id == identity))],
+            'processing_mode': (work.media_context or {}).get('processing_mode', 'deep'),
             'analysis': record(run) if run else None, 'temporary_video_present': bool(work.temporary_video),
             'segments': [record(x) for x in db.scalars(select(Segment).where(Segment.analysis_id==work.current_analysis_id).order_by(Segment.segment_type, Segment.sequence_no))],
             'knowledge_items': [record(x) for x in db.scalars(select(Knowledge).where(Knowledge.analysis_id==work.current_analysis_id))],
@@ -360,14 +519,48 @@ def asset_file(identity: str, db=Depends(get_db)):
 
 class CaptureLink(BaseModel):
     share_text: str = Field(min_length=1, max_length=8000)
+    processing_mode: Literal['text', 'deep'] = 'deep'
 
 
 @api.post('/works/capture-link', dependencies=[Depends(admin)])
 def work_capture_link(payload: CaptureLink, request: Request, db=Depends(get_db)):
-    result = enqueue_link_capture(db, payload.share_text)
+    result = enqueue_link_capture(db, payload.share_text, payload.processing_mode)
     audit(db, request, 'capture_link_existing' if result['existing'] else 'capture_link', 'work', result['work_id'])
     db.commit()
     return result
+
+
+class FavoriteSyncInput(BaseModel):
+    processing_mode: Literal['text', 'deep'] = 'text'
+
+
+@api.get('/douyin-cli/status', dependencies=[Depends(admin)])
+def douyin_cli_status(db=Depends(get_db)):
+    from .douyin_cli import DouyinCLI
+    from .models import FavoriteSync
+    client = DouyinCLI()
+    try:
+        status = client.auth_status()
+        key = client.account_key() if status.get('open_id') else None
+        state = db.scalar(select(FavoriteSync).where(FavoriteSync.account_key == key)) if key else None
+        job = db.get(Job, state.active_job_id) if state and state.active_job_id else None
+        latest = db.scalar(select(Job).where(Job.job_type == 'sync_favorites', Job.payload['sync_id'].as_string() == state.id)
+                           .order_by(Job.created_at.desc()).limit(1)) if state else None
+        return {'available': True, 'logged_in': status.get('logged_in'), 'expires_at': status.get('expires_at'),
+                'continuation': bool(state and state.cursor_us), 'active': bool(job and job.state in {'queued', 'running', 'waiting'}),
+                'latest': {'state': latest.state, 'new_count': latest.payload.get('new_count', 0),
+                           'known_count': latest.payload.get('known_count', 0), 'error': latest.last_error_message} if latest else None}
+    except ProcessingError as error:
+        return {'available': False, 'logged_in': False, 'error': error.message}
+
+
+@api.post('/douyin-cli/sync-favorites', dependencies=[Depends(admin)])
+def douyin_cli_sync(payload: FavoriteSyncInput, request: Request, db=Depends(get_db)):
+    from .favorites import enqueue_sync
+    job = enqueue_sync(db, payload.processing_mode)
+    audit(db, request, 'sync_douyin_favorites', 'job', job.id)
+    db.commit()
+    return {'job_id': job.id, 'state': job.state}
 
 
 class NightBatchInput(BaseModel):
@@ -585,6 +778,64 @@ def work_reflection_create(identity: str, request: Request, db=Depends(get_db)):
     return {'job_id': job.id, 'reflection': detail(db, row)}
 
 
+@api.get('/works/{identity}/hook-lab')
+def work_hook_lab(identity: str, db=Depends(get_db)):
+    from .models import HookLabAnalysis
+    from .hook_lab import detail
+    work = get_or_404(db, Work, identity)
+    running = db.scalar(select(Job.id).where(Job.work_id == work.id, Job.job_type == 'hook_lab',
+                                            Job.state.in_(['queued', 'running', 'waiting'])).limit(1))
+    row = db.scalar(select(HookLabAnalysis).where(HookLabAnalysis.work_id == work.id,
+        HookLabAnalysis.analysis_id == work.current_analysis_id).order_by(HookLabAnalysis.created_at.desc()).limit(1))
+    if row is None:
+        latest = db.scalar(select(HookLabAnalysis).where(HookLabAnalysis.work_id == work.id)
+                           .order_by(HookLabAnalysis.created_at.desc()).limit(1))
+        if not running and latest and latest.status != 'completed':
+            row = latest
+    supported = bool(work.processing_state == 'completed' and work.current_analysis_id)
+    return {'enabled': settings.hook_lab_enabled, 'supported': supported,
+            'hook_lab': detail(db, row) if row else None}
+
+
+@api.post('/works/{identity}/hook-lab', dependencies=[Depends(admin)])
+def work_hook_lab_create(identity: str, request: Request, db=Depends(get_db)):
+    from .hook_lab import enqueue_hook_lab, detail
+    row, job = enqueue_hook_lab(db, get_or_404(db, Work, identity))
+    audit(db, request, 'create_hook_lab', 'hook_lab', row.id)
+    db.commit()
+    return {'job_id': job.id, 'hook_lab': detail(db, row)}
+
+
+@api.get('/xhs/favorites/status')
+def xhs_favorites_status(verify: bool=False, db=Depends(get_db)):
+    from .xhs_favorites import status
+    return status(db, verify=verify)
+
+
+@api.get('/xhs/favorites/boards')
+def xhs_favorites_boards():
+    from .xhs_favorites import boards
+    return boards()
+
+
+@api.post('/xhs/favorites/sync', dependencies=[Depends(admin)])
+def xhs_favorites_sync(payload: XhsFavoriteSyncInput, request: Request, db=Depends(get_db)):
+    from .xhs_favorites import sync
+    result = sync(db, payload)
+    audit(db, request, 'sync_xhs_favorites', 'creator', result['creator_id'])
+    db.commit()
+    return result
+
+
+@api.post('/xhs/favorites/auto-breakdown', dependencies=[Depends(admin)])
+def xhs_favorites_auto_breakdown(payload: XhsAutoBreakdownInput, request: Request, db=Depends(get_db)):
+    from .hook_lab import auto_settings, save_favorites_preference
+    save_favorites_preference(payload.enabled)
+    audit(db, request, 'update_favorites_auto_breakdown', 'hook_lab_setting', 'favorites_auto_hook_lab')
+    db.commit()
+    return auto_settings()
+
+
 @api.post('/knowledge/ask')
 def knowledge_ask(payload: Question, db=Depends(get_db)):
     return ask(db, payload.question, payload.filters)
@@ -691,13 +942,7 @@ def system_health(db=Depends(get_db)):
             services.append({'name':'redis','status':'healthy'})
         except Exception:
             services.append({'name':'redis','status':'unavailable'})
-    configured = settings.ai_provider=='mock' or bool(settings.cloud_calls_enabled and settings.ai_api_key and settings.ai_text_model and settings.ai_vision_model and settings.ai_asr_model and settings.ai_embedding_model)
-    if settings.ai_provider == 'minimax':
-        configured = configured and (settings.ai_embedding_provider == 'local' or
-                                     bool(settings.ai_embedding_base_url and settings.ai_embedding_api_key))
-    elif settings.ai_provider == 'local':
-        configured = settings.ai_embedding_provider == 'local' and all((settings.ai_text_model, settings.ai_vision_model,
-                     settings.ai_asr_model, settings.ai_embedding_model))
+    configured = settings_store.ai_configured()
     return {'services':services,'task_mode':settings.task_mode,'ai':{'provider':settings.ai_provider,'status':'mock' if settings.ai_provider=='mock' else 'configured_not_tested' if configured else 'waiting_configuration'},
             'report_schedule':{'hour':settings.report_hour,'minute':settings.report_minute,'timezone':settings.app_timezone},
             'platform_real_status':'not_tested'}
@@ -769,6 +1014,50 @@ def adapters():
     return {'items':capabilities()}
 
 
+@api.get('/settings/ai', dependencies=[Depends(admin)])
+def settings_ai():
+    return settings_store.ai_view()
+
+
+@api.post('/settings/ai', dependencies=[Depends(admin)])
+def settings_ai_update(payload: dict, request: Request, db=Depends(get_db)):
+    view = settings_store.update_ai(payload)
+    audit(db, request, 'update_ai_settings', 'settings', settings.ai_provider)
+    db.commit()
+    return view
+
+
+@api.post('/settings/ai/test', dependencies=[Depends(admin)])
+def settings_ai_test(payload: dict):
+    return settings_store.test_ai(payload)
+
+
+@api.get('/settings/platforms', dependencies=[Depends(admin)])
+def settings_platforms():
+    return settings_store.platform_view()
+
+
+@api.post('/settings/platforms', dependencies=[Depends(admin)])
+def settings_platforms_update(payload: dict, request: Request, db=Depends(get_db)):
+    view = settings_store.update_platform(payload)
+    audit(db, request, 'update_platform_settings', 'settings', payload.get('platform', 'platform'))
+    db.commit()
+    return view
+
+
+@api.get('/platforms/status', dependencies=[Depends(admin)])
+def platforms_status():
+    return {'items': [platform_auth.status('douyin'), platform_auth.status('xiaohongshu')]}
+
+
+@api.post('/platforms/{platform}/login', dependencies=[Depends(admin)])
+def platform_login(platform: str, request: Request, payload: dict | None = None, db=Depends(get_db)):
+    result = platform_auth.start_login(platform, (payload or {}).get('channel'))
+    audit(db, request, 'start_platform_login', 'platform', platform)
+    db.commit()
+    return result
+
+
 class KeyInput(BaseModel):
     name: str = Field(min_length=1,max_length=100)
 
@@ -809,7 +1098,7 @@ app.include_router(api)
 from .inbox import router as inbox_router, admin_router as inbox_admin_router
 app.include_router(inbox_router)
 app.include_router(inbox_admin_router)
-dist = ROOT / 'frontend' / 'dist'
+dist = BUNDLE / 'frontend' / 'dist'
 if (dist / 'assets').exists():
     app.mount('/assets',StaticFiles(directory=dist/'assets'),name='frontend_assets')
 

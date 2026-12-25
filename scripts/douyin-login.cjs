@@ -4,9 +4,11 @@ const {mkdirSync, writeFileSync, renameSync} = require('node:fs');
 const {resolve, dirname} = require('node:path');
 const root = resolve(__dirname, '..');
 const {chromium} = createRequire(resolve(root, 'frontend/package.json'))('playwright');
-const statePath = resolve(root, 'runtime/douyin-session.json');
+const runtimeRoot = process.env.METIS_HOME ? resolve(process.env.METIS_HOME, 'runtime') : resolve(root, 'runtime');
+const statePath = resolve(runtimeRoot, 'douyin-session.json');
+const channel = ['msedge', 'chrome', 'chromium'].includes(process.argv[2]) ? process.argv[2] : 'msedge';
 (async () => {
-  const browser = await chromium.launch({channel: 'msedge', headless: false});
+  const browser = await chromium.launch({...(channel === 'chromium' ? {} : {channel}), headless: false});
   try {
     const context = await browser.newContext({locale: 'zh-CN', timezoneId: 'Asia/Hong_Kong'});
     const page = await context.newPage();
@@ -16,9 +18,10 @@ const statePath = resolve(root, 'runtime/douyin-session.json');
     while (Date.now() < until && !page.isClosed()) {
       const cookies = await context.cookies();
       if (cookies.some(cookie => ['sessionid', 'sessionid_ss'].includes(cookie.name) && cookie.value)) {
+        const state = await context.storageState();
         mkdirSync(dirname(statePath), {recursive: true});
         const temporary = statePath + '.' + process.pid + '.tmp';
-        writeFileSync(temporary, JSON.stringify({cookies, origins: []}), {mode: 0o600});
+        writeFileSync(temporary, JSON.stringify(state), {mode: 0o600});
         renameSync(temporary, statePath);
         console.log(JSON.stringify({state: 'login_saved', credentials_printed: false}));
         return;

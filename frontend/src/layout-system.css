@@ -1,0 +1,515 @@
+/* Layout & typography system (2026-12-25)
+   Loaded last. 4/8px spacing rhythm, 12/8/4 column grid (>=1200 / 600-1199 / <600),
+   6-step type scale, 44px touch targets and keyboard focus states. */
+
+/* ---------- Global rhythm ---------- */
+body { font-size: var(--type-body); line-height: 1.57; -webkit-font-smoothing: antialiased; }
+.app-shell.v2 .workspace > main { padding: var(--space-8) var(--page-pad-x) 56px; }
+.app-shell.v2 .visual-page,
+.app-shell.v2 .overview-page { gap: var(--space-6); }
+.app-shell.v2 .visual-page .section-header,
+.app-shell.v2 .hook-lab-page .hook-work-index .section-header { padding: 20px var(--card-pad) 12px; }
+.app-shell.v2 .visual-page .pagination { padding: 12px var(--card-pad) 16px; }
+.app-shell.v2 .overview-hero { padding: var(--space-8) var(--card-pad) var(--space-8); }
+
+/* ---------- Type hierarchy ---------- */
+.app-shell.v2 .page-title h1,
+.app-shell.v2 .works-page .page-title h1,
+.app-shell.v2 .overview-hero h1 { font: var(--type-title); letter-spacing: -0.02em; color: var(--ink); }
+.app-shell.v2 .page-title .muted,
+.app-shell.v2 .page-title p { font-size: 13px; line-height: 20px; color: var(--muted); }
+.app-shell.v2 .visual-page .section-header h2,
+.app-shell.v2 .overview-page .section-header h2,
+.app-shell.v2 .hook-lab-page .hook-work-index .section-header h2 { font: var(--type-section); letter-spacing: -0.01em; color: var(--ink); }
+.app-shell.v2 .visual-page .section-header h3 { font: var(--type-subheading); color: var(--ink); }
+.app-shell.v2 .visual-page .panel-heading-with-icon h2,
+.app-shell.v2 .visual-page .panel-heading-with-icon h3 { font: var(--type-section); color: var(--ink); }
+.app-shell.v2 .visual-page .panel-heading-with-icon h4 { font: var(--type-subheading); color: var(--ink); }
+.app-shell.v2 .visual-report-document .report-title-row h2,
+.app-shell.v2 .report-document-header h2 { font: var(--type-title); letter-spacing: -0.02em; }
+.app-shell.v2 .inbox-page .inbox-title h1,
+.inbox-shell .inbox-intro h1 { font: var(--type-title); letter-spacing: -0.02em; }
+.app-shell.v2 .visual-page .button,
+.app-shell.v2 .overview-page .button,
+.inbox-shell .button { font-family: var(--font-ui); font-size: 13px; line-height: 18px; font-weight: var(--weight-semibold); }
+.app-shell.v2 .visual-page .button.small,
+.app-shell.v2 .overview-page .button.small { font-size: 13px; line-height: 18px; }
+.app-shell.v2 .visual-page label { font-family: var(--font-ui); font-size: 13px; line-height: 18px; font-weight: var(--weight-medium); }
+.app-shell.v2 .visual-page input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.app-shell.v2 .visual-page select,
+.app-shell.v2 .visual-page textarea { font-family: var(--font-ui); font-size: 14px; line-height: 20px; min-height: var(--control-h); }
+.app-shell.v2 .visual-page .tabs.visual-tabs button,
+.app-shell.v2 .visual-page .tabs.primary-tabs.visual-tabs button,
+.app-shell.v2 .visual-controls .inline-control select { font-family: var(--font-ui); font-size: 13px; line-height: 18px; font-weight: var(--weight-semibold); }
+
+/* List / card text roles */
+.app-shell.v2 .overview-knowledge-entry .entry-title,
+.app-shell.v2 .work-row-copy strong,
+.app-shell.v2 .visual-creator-works li strong,
+.app-shell.v2 .knowledge-list-item > strong,
+.app-shell.v2 .learning-page .learning-task-main h3,
+.app-shell.v2 .learning-page .learning-work-main h3,
+.app-shell.v2 .inbox-page .inbox-work-title,
+.inbox-shell .inbox-work-title,
+.app-shell.v2 .accounts-page .account-list-copy strong,
+.app-shell.v2 .system-job-head b,
+.app-shell.v2 .visual-key-row b { font-family: var(--font-ui); font-size: 14px; line-height: 20px; font-weight: var(--weight-medium); }
+.app-shell.v2 .hero-stat strong,
+.app-shell.v2 .pipeline-stat strong,
+.app-shell.v2 .report-stat strong,
+.app-shell.v2 .learning-hero-card strong { font-family: var(--font-display); font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+.app-shell.v2 .hero-stat strong { font-size: 30px; line-height: 36px; }
+.app-shell.v2 .badge { font-family: var(--font-ui); font-size: 12px; line-height: 16px; font-weight: var(--weight-medium); }
+.app-shell.v2 .visual-page small,
+.app-shell.v2 .overview-page small,
+.app-shell.v2 .work-row-meta,
+.app-shell.v2 .account-list-copy small { font-size: 12px; line-height: 16px; }
+.app-shell.v2 .visual-page .count-pill,
+.app-shell.v2 .inbox-chip,
+.app-shell.v2 .inbox-page .inbox-chip,
+.inbox-shell .inbox-chip { font-size: 12px; line-height: 16px; }
+
+/* Long-form reading measure */
+.app-shell.v2 .answer-text,
+.app-shell.v2 .visual-report-document .report-summary > p,
+.app-shell.v2 .viewer-body-text,
+.app-shell.v2 .detail-summary,
+.app-shell.v2 .visual-knowledge-reader .evidence-card > p,
+.app-shell.v2 .report-highlights .evidence-card p { font: var(--type-reading); max-width: 72ch; }
+.app-shell.v2 .viewer-knowledge-card p,
+.app-shell.v2 .viewer-segment p,
+.app-shell.v2 .visual-relation > p,
+.app-shell.v2 .hook-insight p { font-size: 14px; line-height: 22px; }
+
+/* ---------- 12-column base container ---------- */
+.app-shell.v2 .grid-12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gutter); }
+
+/* Overview: 8 + 4 */
+.app-shell.v2 .overview-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gutter); align-items: start; }
+.app-shell.v2 .overview-grid > .overview-knowledge-panel { grid-column: span 8; min-width: 0; }
+.app-shell.v2 .overview-grid > .overview-aside { grid-column: span 4; min-width: 0; }
+.app-shell.v2 .work-cover-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gutter); padding: 8px var(--card-pad) 4px; }
+.app-shell.v2 .work-cover-grid > .work-cover-card { grid-column: span 4; min-width: 0; }
+
+/* Accounts: 4 + 8 */
+.app-shell.v2 .accounts-page .account-browser { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gutter); }
+.app-shell.v2 .accounts-page .account-browser > .account-index { grid-column: span 4; min-width: 0; }
+.app-shell.v2 .accounts-page .account-browser > .account-inspector { grid-column: span 8; min-width: 0; }
+
+/* Works & hook lab: 4 + 8 */
+.app-shell.v2 .works-browser.visual-works-browser.has-selection { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gutter); align-items: start; }
+.app-shell.v2 .works-browser.visual-works-browser.has-selection > .visual-works-index { grid-column: span 4; min-width: 0; }
+.app-shell.v2 .works-browser.visual-works-browser.has-selection > .visual-work-inspector { grid-column: span 8; min-width: 0; }
+.app-shell.v2 .hook-lab-browser.has-selection { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gutter); align-items: start; }
+.app-shell.v2 .hook-lab-browser.has-selection > .hook-work-index { grid-column: span 4; min-width: 0; }
+.app-shell.v2 .hook-lab-browser.has-selection > .hook-lab-inspector { grid-column: span 8; min-width: 0; }
+
+/* Knowledge: 4 + 8 */
+.app-shell.v2 .visual-knowledge-browser { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gutter); align-items: start; }
+.app-shell.v2 .visual-knowledge-browser > .visual-knowledge-index { grid-column: span 4; min-width: 0; }
+.app-shell.v2 .visual-knowledge-browser > .visual-knowledge-reader { grid-column: span 8; min-width: 0; }
+
+/* Reports: 4 + 8 */
+.app-shell.v2 .visual-report-layout { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gutter); align-items: start; }
+.app-shell.v2 .visual-report-layout > .visual-report-dates { grid-column: span 4; min-width: 0; }
+.app-shell.v2 .visual-report-layout > .visual-report-document { grid-column: span 8; min-width: 0; }
+
+/* Inbox: 8 of 12 columns centred on desktop */
+.app-shell.v2 .inbox-page .inbox-main,
+.inbox-shell .inbox-main { width: 100%; max-width: 880px; margin-left: auto; margin-right: auto; }
+
+/* Learning overview: 3 × 4 cols */
+.app-shell.v2 .learning-page .learning-hero-strip { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gutter); }
+.app-shell.v2 .learning-page .learning-hero-strip > .learning-hero-card { grid-column: span 4; min-width: 0; }
+
+/* Settings & system cards: 6 cols each */
+.app-shell.v2 .settings-page .platform-grid,
+.app-shell.v2 .adapter-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gutter); }
+.app-shell.v2 .settings-page .platform-grid > .platform-card,
+.app-shell.v2 .adapter-grid > .visual-adapter-card { grid-column: span 6; min-width: 0; }
+.app-shell.v2 .visual-service-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-3); }
+.app-shell.v2 .visual-service-grid > .visual-service { grid-column: span 4; min-width: 0; }
+.app-shell.v2 .visual-detail-content .media-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+
+/* ---------- Keyboard focus & accessibility ---------- */
+.app-shell.v2 :is(a, button, summary, [role="button"], [tabindex]):focus-visible,
+.inbox-shell :is(a, button, summary, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+.app-shell.v2 input:focus-visible,
+.app-shell.v2 select:focus-visible,
+.app-shell.v2 textarea:focus-visible { outline: none; }
+.app-shell.v2 .visual-page .text-button,
+.app-shell.v2 .visual-page .text-link { font-size: 13px; line-height: 18px; font-weight: var(--weight-medium); }
+
+/* ---------- Grid breakpoints: 8 columns (600-1199) ---------- */
+@media (max-width: 1199px) {
+  .app-shell.v2 .workspace > main { padding: 28px var(--space-6) 48px; }
+  .app-shell.v2 .overview-grid,
+  .app-shell.v2 .accounts-page .account-browser,
+  .app-shell.v2 .works-browser.visual-works-browser.has-selection,
+  .app-shell.v2 .hook-lab-browser.has-selection,
+  .app-shell.v2 .visual-knowledge-browser,
+  .app-shell.v2 .visual-report-layout,
+  .app-shell.v2 .learning-page .learning-hero-strip,
+  .app-shell.v2 .settings-page .platform-grid,
+  .app-shell.v2 .adapter-grid,
+  .app-shell.v2 .visual-service-grid,
+  .app-shell.v2 .work-cover-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--space-4); }
+
+  .app-shell.v2 .overview-grid > .overview-knowledge-panel,
+  .app-shell.v2 .overview-grid > .overview-aside,
+  .app-shell.v2 .accounts-page .account-browser > .account-index,
+  .app-shell.v2 .accounts-page .account-browser > .account-inspector,
+  .app-shell.v2 .works-browser.visual-works-browser.has-selection > .visual-works-index,
+  .app-shell.v2 .works-browser.visual-works-browser.has-selection > .visual-work-inspector,
+  .app-shell.v2 .hook-lab-browser.has-selection > .hook-work-index,
+  .app-shell.v2 .hook-lab-browser.has-selection > .hook-lab-inspector,
+  .app-shell.v2 .visual-knowledge-browser > .visual-knowledge-index,
+  .app-shell.v2 .visual-knowledge-browser > .visual-knowledge-reader,
+  .app-shell.v2 .visual-report-layout > .visual-report-dates,
+  .app-shell.v2 .visual-report-layout > .visual-report-document { grid-column: span 8; }
+
+  .app-shell.v2 .learning-page .learning-hero-strip > .learning-hero-card,
+  .app-shell.v2 .settings-page .platform-grid > .platform-card,
+  .app-shell.v2 .adapter-grid > .visual-adapter-card,
+  .app-shell.v2 .visual-service-grid > .visual-service,
+  .app-shell.v2 .work-cover-grid > .work-cover-card { grid-column: span 4; }
+
+  .app-shell.v2 .works-browser.has-selection > .visual-works-index,
+  .app-shell.v2 .works-browser.has-selection > .visual-work-inspector,
+  .app-shell.v2 .hook-lab-browser.has-selection > .hook-work-index,
+  .app-shell.v2 .hook-lab-browser.has-selection > .hook-lab-inspector { height: auto; max-height: none; }
+  .app-shell.v2 .works-browser.has-selection .visual-works-index .work-card-list { max-height: 360px; overflow: auto; }
+  .app-shell.v2 .hook-lab-browser.has-selection .hook-work-list { max-height: 360px; overflow: auto; }
+  .app-shell.v2 .accounts-page .account-browser { height: auto; max-height: none; min-height: 0; }
+  .app-shell.v2 .accounts-page .account-index { border-right: 0; border-bottom: 1px solid var(--separator); max-height: 320px; }
+  .app-shell.v2 .accounts-page .account-inspector { overflow: visible; }
+  .app-shell.v2 .visual-knowledge-index { max-height: 340px; width: 100%; }
+  .app-shell.v2 .visual-detail-content .media-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-shell.v2 .work-cover-grid { padding: 8px var(--card-pad) 4px; }
+}
+
+/* Sidebar switches to top bar at 850px: keep 8-column content below */
+@media (max-width: 850px) {
+  .app-shell.v2 .workspace > main { padding: 24px var(--space-6) 40px; }
+  .app-shell.v2 .visual-page .section-header,
+  .app-shell.v2 .hook-lab-page .hook-work-index .section-header { padding: 18px var(--space-6) 10px; }
+  .app-shell.v2 .visual-page .pagination { padding: 12px var(--space-6) 14px; }
+}
+
+/* ---------- Grid breakpoints: 4 columns (<600) ---------- */
+@media (max-width: 599px) {
+  .app-shell.v2 .workspace > main { padding: 20px var(--space-4) 32px; }
+  .app-shell.v2 .page-title h1,
+  .app-shell.v2 .works-page .page-title h1,
+  .app-shell.v2 .overview-hero h1,
+  .app-shell.v2 .inbox-page .inbox-title h1,
+  .inbox-shell .inbox-intro h1 { font: var(--type-title-compact); letter-spacing: -0.02em; }
+  .app-shell.v2 .visual-report-document .report-title-row h2,
+  .app-shell.v2 .report-document-header h2 { font: var(--type-title-compact); }
+  .app-shell.v2 .overview-hero { padding: var(--space-6) var(--space-4) var(--space-6); }
+
+  .app-shell.v2 .overview-grid,
+  .app-shell.v2 .accounts-page .account-browser,
+  .app-shell.v2 .works-browser.visual-works-browser.has-selection,
+  .app-shell.v2 .hook-lab-browser.has-selection,
+  .app-shell.v2 .visual-knowledge-browser,
+  .app-shell.v2 .visual-report-layout,
+  .app-shell.v2 .learning-page .learning-hero-strip,
+  .app-shell.v2 .settings-page .platform-grid,
+  .app-shell.v2 .adapter-grid,
+  .app-shell.v2 .visual-service-grid,
+  .app-shell.v2 .work-cover-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
+
+  .app-shell.v2 .overview-grid > .overview-knowledge-panel,
+  .app-shell.v2 .overview-grid > .overview-aside,
+  .app-shell.v2 .accounts-page .account-browser > .account-index,
+  .app-shell.v2 .accounts-page .account-browser > .account-inspector,
+  .app-shell.v2 .works-browser.visual-works-browser.has-selection > .visual-works-index,
+  .app-shell.v2 .works-browser.visual-works-browser.has-selection > .visual-work-inspector,
+  .app-shell.v2 .hook-lab-browser.has-selection > .hook-work-index,
+  .app-shell.v2 .hook-lab-browser.has-selection > .hook-lab-inspector,
+  .app-shell.v2 .visual-knowledge-browser > .visual-knowledge-index,
+  .app-shell.v2 .visual-knowledge-browser > .visual-knowledge-reader,
+  .app-shell.v2 .visual-report-layout > .visual-report-dates,
+  .app-shell.v2 .visual-report-layout > .visual-report-document,
+  .app-shell.v2 .learning-page .learning-hero-strip > .learning-hero-card,
+  .app-shell.v2 .settings-page .platform-grid > .platform-card,
+  .app-shell.v2 .adapter-grid > .visual-adapter-card,
+  .app-shell.v2 .visual-service-grid > .visual-service { grid-column: span 4; }
+
+  .app-shell.v2 .work-cover-grid > .work-cover-card { grid-column: span 2; }
+  .app-shell.v2 .visual-detail-content .media-grid { grid-template-columns: 1fr; }
+  .app-shell.v2 .visual-page .section-header,
+  .app-shell.v2 .hook-lab-page .hook-work-index .section-header { padding: 16px var(--space-4) 10px; }
+  .app-shell.v2 .visual-page .pagination { padding: 12px var(--space-4) 14px; }
+  .app-shell.v2 .hero-stat strong { font-size: 26px; line-height: 32px; }
+}
+
+@media (max-width: 420px) {
+  .app-shell.v2 .work-cover-grid > .work-cover-card { grid-column: span 4; }
+  .app-shell.v2 .learning-page .learning-hero-strip > .learning-hero-card { grid-column: span 4; }
+}
+
+/* ---------- Touch targets ---------- */
+@media (max-width: 600px), (pointer: coarse) {
+  .app-shell.v2 .button,
+  .app-shell.v2 .button.small,
+  .app-shell.v2 .visual-page .button,
+  .app-shell.v2 .visual-page .button.small,
+  .app-shell.v2 .visual-page input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .app-shell.v2 .visual-page select,
+  .app-shell.v2 .visual-page .tabs.visual-tabs button,
+  .app-shell.v2 .visual-page .tabs.primary-tabs.visual-tabs button,
+  .app-shell.v2 .visual-controls .inline-control select,
+  .app-shell.v2 .visual-search .button.primary,
+  .inbox-shell .button,
+  .inbox-shell .inbox-tabs button,
+  .inbox-shell .inbox-main input,
+  .inbox-shell .inbox-main textarea { min-height: var(--control-h-touch); }
+  .app-shell.v2 .visual-icon-button,
+  .app-shell.v2 .icon-button,
+  .app-shell.v2 .sidebar-icon-link,
+  .app-shell.v2 .sidebar-logout,
+  .app-shell.v2 .account-inspector .profile-link,
+  .app-shell.v2 .creator-works .visual-icon-button,
+  .inbox-shell .icon-button { min-width: var(--control-h-touch); min-height: var(--control-h-touch); }
+  .app-shell.v2 .sidebar nav a { min-height: var(--control-h-touch); }
+}
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .app-shell.v2 *, .app-shell.v2 *::before, .app-shell.v2 *::after,
+  .inbox-shell *, .inbox-shell *::before, .inbox-shell *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Split-view index headers must keep their full height while the list scrolls */
+.app-shell.v2 .visual-works-index .section-header,
+.app-shell.v2 .hook-work-index .section-header { flex: none; }
+.app-shell.v2 .works-browser.has-selection .visual-works-index .work-card-list { flex: 1; min-height: 0; overflow: auto; }
+.app-shell.v2 .visual-works-index .pagination,
+.app-shell.v2 .hook-work-index .pagination { flex-shrink: 0; }
+
+/* ---------- Merged page section tabs (Library / Overview / Settings) ---------- */
+.app-shell.v2 .section-tabs {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; width: fit-content; max-width: 100%;
+  padding: 4px; border-radius: 14px; background: var(--card); box-shadow: var(--shadow-card);
+}
+.app-shell.v2 .section-tabs a {
+  display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 10px;
+  color: var(--muted); font-size: 13px; line-height: 18px; font-weight: var(--weight-semibold); text-decoration: none;
+  transition: background 140ms ease, color 140ms ease;
+}
+.app-shell.v2 .section-tabs a:hover { background: var(--fill); color: var(--ink); }
+.app-shell.v2 .section-tabs a.selected { background: var(--accent-soft-bg); color: var(--accent-strong); }
+@media (max-width: 600px), (pointer: coarse) {
+  .app-shell.v2 .section-tabs a { min-height: var(--control-h-touch); }
+}
+
+/* ==========================================================================
+   Audit fixes (2026-12-26): page composition, density and alignment.
+   ========================================================================== */
+
+/* ---------- 1. Hook lab detail: breathing room below the divider ---------- */
+.app-shell.v2 .hook-lab-page .hook-lab-body { padding: 20px 24px 24px; border-top: 1px solid var(--separator); }
+.app-shell.v2 .hook-lab-page .hook-lab-body .hook-lab-panel { margin-top: 0; padding-top: 0; border-top: 0; }
+.app-shell.v2 .hook-lab-page .hook-panel-head { padding: 0 0 14px; }
+
+/* ---------- 2. Level-1 section tabs: underline tabs (distinct from pill inner tabs) ---------- */
+.app-shell.v2 .section-tabs {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 24px; width: fit-content; max-width: 100%;
+  padding: 0; border-radius: 0; background: transparent; box-shadow: none; border-bottom: 1px solid var(--separator);
+}
+.app-shell.v2 .section-tabs a {
+  position: relative; display: inline-flex; align-items: center; height: 38px; padding: 0 2px; border-radius: 0;
+  color: var(--muted); font-size: 13px; line-height: 18px; font-weight: var(--weight-semibold); text-decoration: none;
+  transition: color 140ms ease;
+}
+.app-shell.v2 .section-tabs a:hover { background: transparent; color: var(--ink); }
+.app-shell.v2 .section-tabs a.selected { background: transparent; color: var(--accent-strong); }
+.app-shell.v2 .section-tabs a.selected::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+
+/* ---------- 3. Works favorites: compact sync toolbar ---------- */
+.app-shell.v2 .works-page .favorites-panel { padding: 0; overflow: visible; }
+.app-shell.v2 .works-page .favorites-bar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 24px; padding: 12px 20px; }
+.app-shell.v2 .works-page .favorites-bar .sync-seg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; flex: 1 1 420px; }
+.app-shell.v2 .works-page .favorites-bar .sync-seg:last-child { flex: 2 1 520px; }
+.app-shell.v2 .works-page .favorites-bar .sync-seg + .sync-seg { padding-left: 24px; border-left: 1px solid var(--separator); }
+.app-shell.v2 .works-page .favorites-panel .sync-platform-icon { width: 32px; height: 32px; border-radius: 10px; }
+.app-shell.v2 .works-page .favorites-panel .sync-name { font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.app-shell.v2 .works-page .favorites-panel .sync-status { flex: none; }
+.app-shell.v2 .works-page .favorites-panel .sync-seg .sync-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.app-shell.v2 .works-page .favorites-panel .sync-seg .sync-controls select { min-height: 34px; height: 34px; padding: 0 26px 0 10px; }
+.app-shell.v2 .works-page .favorites-panel .sync-seg .sync-auto { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.app-shell.v2 .works-page .favorites-panel .sync-latest { font-size: 12px; line-height: 16px; color: var(--muted); white-space: nowrap; }
+.app-shell.v2 .works-page .favorites-panel .sync-stats { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding-left: 42px; font-size: 12px; line-height: 18px; color: var(--muted); }
+.app-shell.v2 .works-page .favorites-panel .sync-stats .sync-collection { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--muted); }
+.app-shell.v2 .works-page .favorites-panel .sync-stats .sync-collection b { color: var(--ink); font-weight: 600; }
+.app-shell.v2 .works-page .favorites-panel .sync-seg > .error { flex-basis: 100%; margin: 0; }
+.app-shell.v2 .works-page .favorites-panel .sync-help { position: relative; flex: none; }
+.app-shell.v2 .works-page .favorites-panel .sync-help summary { min-height: 0; height: 24px; font-size: 12px; white-space: nowrap; }
+.app-shell.v2 .works-page .favorites-panel .sync-help code { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; width: max-content; max-width: min(420px, 80vw); margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--card-elevated); box-shadow: var(--shadow-popover); color: var(--ink); font-family: var(--font-mono); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
+.app-shell.v2 .works-page .favorites-panel .sync-boards { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px 8px; padding: 2px 0 0 42px; }
+.app-shell.v2 .works-page .favorites-panel .sync-message { flex-basis: 100%; padding-left: 42px; font-size: 12px; color: var(--muted); }
+
+/* ---------- 4. Knowledge center: single toolbar row ---------- */
+.app-shell.v2 .knowledge-page .knowledge-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.app-shell.v2 .knowledge-page .knowledge-toolbar > * { margin-top: 0; margin-bottom: 0; }
+.app-shell.v2 .knowledge-page .knowledge-toolbar .visual-search { flex: 1 1 460px; min-width: 0; }
+.app-shell.v2 .knowledge-page .knowledge-toolbar .visual-controls { flex: 0 0 auto; flex-wrap: nowrap; }
+.app-shell.v2 .knowledge-page .knowledge-toolbar .visual-filter-disclosure,
+.app-shell.v2 .knowledge-page .knowledge-toolbar .visual-filter-disclosure[open] { position: relative; flex: none; width: fit-content; }
+.app-shell.v2 .knowledge-page .visual-filter-disclosure > summary { height: 42px; padding: 0 14px; }
+.app-shell.v2 .knowledge-page .visual-filter-disclosure .filter-bar {
+  position: absolute; z-index: 30; top: calc(100% + 8px); right: 0; left: auto; width: min(560px, 88vw);
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 14px;
+  background: var(--card-elevated); border-radius: 18px; box-shadow: var(--shadow-popover);
+}
+.app-shell.v2 .knowledge-page .visual-filter-disclosure .filter-bar select { flex: 1 1 150px; min-width: 130px; min-height: 40px; height: 40px; background: var(--surface); box-shadow: none; border-radius: 12px; }
+.app-shell.v2 .knowledge-page .visual-filter-disclosure .date-filter { flex: 1 1 150px; }
+.app-shell.v2 .knowledge-page .visual-filter-disclosure .date-filter input { flex: 1; min-width: 0; min-height: 40px; height: 40px; }
+.app-shell.v2 .knowledge-page .result-meta { padding: 0 2px; }
+
+/* ---------- 5. Inbox embedded: full width workbench + recent submissions ---------- */
+.app-shell.v2 .inbox-page .inbox-main { max-width: none; margin: 0; width: 100%; }
+.app-shell.v2 .inbox-page .inbox-pair-panel,
+.app-shell.v2 .inbox-page .inbox-setup { max-width: 885px; }
+.app-shell.v2 .inbox-page .inbox-submit-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gutter); align-items: stretch; }
+.app-shell.v2 .inbox-page .inbox-submit-grid > .inbox-compose { grid-column: span 8; min-width: 0; }
+.app-shell.v2 .inbox-page .inbox-submit-grid > .inbox-side { grid-column: span 4; min-width: 0; }
+.app-shell.v2 .inbox-page .inbox-main textarea { min-height: 190px; }
+.app-shell.v2 .inbox-page .inbox-zone.inbox-recent { margin-top: 16px; background: var(--card); border: 0; border-radius: var(--r-card); box-shadow: var(--shadow-card); padding: 0 0 10px; }
+.app-shell.v2 .inbox-page .inbox-recent .section-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px 10px; }
+.app-shell.v2 .inbox-page .inbox-recent .section-header h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; font-weight: 600; color: var(--ink); }
+.app-shell.v2 .inbox-page .inbox-recent .section-header h2 .muted { font-size: 13px; font-weight: 500; color: var(--muted); }
+.app-shell.v2 .inbox-page .inbox-recent-list { display: flex; flex-direction: column; gap: 2px; padding: 0 12px 6px; }
+.app-shell.v2 .inbox-page .inbox-recent .inbox-work-row { border-bottom: 0; }
+.app-shell.v2 .inbox-page .inbox-recent .inbox-work-thumb { width: 72px; height: 50px; }
+
+/* ---------- 6. Reports: month calendar date navigation ---------- */
+.app-shell.v2 .visual-report-dates { padding: 18px 18px 14px; gap: 14px; }
+.app-shell.v2 .report-cal { display: flex; flex-direction: column; gap: 10px; }
+.app-shell.v2 .report-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.app-shell.v2 .report-cal-head h3 { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.app-shell.v2 .report-cal-nav { display: inline-flex; gap: 4px; }
+.app-shell.v2 .visual-report-dates .report-cal-nav button { width: 32px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: var(--surface); color: var(--muted); display: inline-grid; place-items: center; }
+.app-shell.v2 .visual-report-dates .report-cal-nav button:hover { background: var(--fill-strong); color: var(--ink); }
+.app-shell.v2 .report-cal-weekdays,
+.app-shell.v2 .report-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.app-shell.v2 .report-cal-weekdays span { text-align: center; font-size: 12px; line-height: 18px; font-weight: 500; color: var(--tertiary-label); }
+.app-shell.v2 .visual-report-dates .report-cal-grid button,
+.app-shell.v2 .visual-report-dates .report-cal-grid .report-cal-day { position: relative; width: 100%; height: 38px; min-height: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: transparent; color: var(--ink); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: center; }
+.app-shell.v2 .visual-report-dates .report-cal-grid button:hover { background: var(--fill); }
+.app-shell.v2 .visual-report-dates .report-cal-grid button.has-report { font-weight: 600; }
+.app-shell.v2 .visual-report-dates .report-cal-grid button.has-report::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
+.app-shell.v2 .visual-report-dates .report-cal-grid .report-cal-day.is-empty { color: var(--tertiary-label); font-weight: 400; }
+.app-shell.v2 .visual-report-dates .report-cal-grid button.selected { background: var(--accent); color: #fff; }
+.app-shell.v2 .visual-report-dates .report-cal-grid button.selected::after { background: #fff; }
+.app-shell.v2 .report-cal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 18px; color: var(--muted); }
+.app-shell.v2 .report-cal-legend { display: inline-flex; align-items: center; gap: 6px; }
+.app-shell.v2 .report-cal-legend::before { content: ''; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+.app-shell.v2 .report-recent { border-top: 1px solid var(--separator); padding-top: 12px; display: flex; flex-direction: column; gap: 2px; }
+.app-shell.v2 .report-recent h4 { margin: 0 6px 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--tertiary-label); }
+.app-shell.v2 .visual-report-dates .report-recent button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 12px; text-align: left; }
+.app-shell.v2 .visual-report-dates .report-recent button .date-day { width: 32px; height: 32px; border-radius: 10px; font-size: 12px; }
+.app-shell.v2 .visual-report-dates .report-recent .date-copy { flex: 1; min-width: 0; display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.app-shell.v2 .visual-report-dates .report-recent .date-copy b { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.app-shell.v2 .visual-report-dates .report-recent .date-copy small { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.app-shell.v2 .visual-report-dates .report-recent button > svg { flex: none; color: var(--tertiary-label); }
+
+/* ---------- 7. Overview: compact header, KPI cards, aligned grid ---------- */
+.app-shell.v2 .overview-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; }
+.app-shell.v2 .overview-head-copy { min-width: 0; }
+.app-shell.v2 .overview-head .hero-eyebrow { margin-bottom: 8px; }
+.app-shell.v2 .overview-head h1 { margin: 0; font: var(--type-title); letter-spacing: -0.02em; color: var(--ink); }
+.app-shell.v2 .overview-head .hero-sub { margin: 6px 0 0; font-size: 13px; line-height: 20px; color: var(--muted); }
+.app-shell.v2 .overview-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.app-shell.v2 .overview-kpis { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gutter); }
+.app-shell.v2 .overview-kpi { grid-column: span 3; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 18px 20px 16px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); }
+.app-shell.v2 .overview-kpi-top { display: flex; align-items: center; gap: 9px; }
+.app-shell.v2 .overview-kpi .kpi-icon { width: 32px; height: 32px; flex: none; border-radius: 10px; display: inline-grid; place-items: center; background: var(--accent-soft-bg); color: var(--accent-strong); }
+.app-shell.v2 .overview-kpi .kpi-label { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.app-shell.v2 .overview-kpi .kpi-value { margin-top: 6px; font-family: var(--font-display); font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.app-shell.v2 .overview-kpi .kpi-hint { font-size: 12px; line-height: 16px; color: var(--tertiary-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-shell.v2 .overview-page .overview-grid { align-items: stretch; }
+.app-shell.v2 .overview-page .overview-aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.app-shell.v2 .overview-page .overview-aside .pipeline-panel { flex: 1 1 auto; display: flex; flex-direction: column; }
+.app-shell.v2 .overview-page .overview-aside .pipeline-body { flex: 1; }
+.app-shell.v2 .overview-page .report-callout { flex-direction: row; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--r-card); }
+.app-shell.v2 .overview-page .report-callout .callout-icon { width: 40px; height: 40px; margin: 0; flex: none; border-radius: 12px; }
+.app-shell.v2 .overview-page .report-callout .callout-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.app-shell.v2 .overview-page .report-callout h2 { font-size: 15px; line-height: 22px; font-weight: 600; margin: 0; }
+.app-shell.v2 .overview-page .report-callout p { font-size: 12px; line-height: 16px; margin: 0; }
+.app-shell.v2 .overview-page .report-callout a { position: static; width: 34px; height: 34px; flex: none; margin: 0; }
+.app-shell.v2 .overview-page .alert-callout { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow-card); color: var(--ink); font-size: 13px; font-weight: 500; }
+.app-shell.v2 .overview-page .alert-callout > svg:first-child { color: var(--warning); }
+.app-shell.v2 .overview-page .alert-callout > svg:last-child { margin-left: auto; color: var(--tertiary-label); }
+.app-shell.v2 .overview-page .work-cover-grid > .work-cover-card { grid-column: span 3; }
+
+/* ---------- 8. Split panes, accounts, settings ---------- */
+.app-shell.v2 .works-page .works-browser.has-selection { --split-height: auto; align-items: start; }
+.app-shell.v2 .works-page .works-browser.has-selection > .visual-works-index,
+.app-shell.v2 .works-page .works-browser.has-selection > .visual-work-inspector { height: auto; max-height: none; }
+.app-shell.v2 .works-page .visual-work-inspector { overflow: visible; }
+.app-shell.v2 .works-page .works-browser.has-selection .visual-works-index .work-card-list { max-height: 640px; overflow: auto; }
+.app-shell.v2 .settings-page .visual-settings-panel { max-width: 885px; }
+.app-shell.v2 .system-job-filter { display: flex; align-items: center; gap: 10px; }
+@media (min-width: 1200px) {
+  .app-shell.v2 .accounts-page .account-browser { height: clamp(520px, calc(100dvh - 280px), 880px); min-height: 0; max-height: none; }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1199px) {
+  .app-shell.v2 .hook-lab-page .hook-lab-body { padding: 18px 20px 22px; }
+  .app-shell.v2 .works-page .favorites-bar .sync-seg,
+  .app-shell.v2 .works-page .favorites-bar .sync-seg:last-child { flex: 1 1 100%; }
+  .app-shell.v2 .works-page .favorites-bar .sync-seg + .sync-seg { padding-left: 0; padding-top: 10px; border-left: 0; border-top: 1px solid var(--separator); }
+  .app-shell.v2 .works-page .favorites-panel .sync-seg .sync-controls { margin-left: 0; }
+  .app-shell.v2 .inbox-page .inbox-submit-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--space-4); }
+  .app-shell.v2 .inbox-page .inbox-submit-grid > .inbox-compose,
+  .app-shell.v2 .inbox-page .inbox-submit-grid > .inbox-side { grid-column: span 8; }
+  .app-shell.v2 .overview-kpis { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--space-4); }
+  .app-shell.v2 .overview-kpi { grid-column: span 4; }
+  .app-shell.v2 .overview-page .work-cover-grid > .work-cover-card { grid-column: span 4; }
+  .app-shell.v2 .visual-report-layout > .visual-report-dates { width: 100%; max-width: 480px; flex-direction: column; overflow: visible; padding: 16px; }
+  .app-shell.v2 .visual-report-layout > .visual-report-dates .report-cal-grid button,
+  .app-shell.v2 .visual-report-layout > .visual-report-dates .report-cal-nav button,
+  .app-shell.v2 .visual-report-layout > .visual-report-dates .report-recent button { flex: none; width: 100%; min-width: 0; }
+  .app-shell.v2 .visual-report-layout > .visual-report-dates .report-cal-nav button { width: 32px; }
+  .app-shell.v2 .works-page .works-browser.has-selection .visual-works-index .work-card-list { max-height: 360px; }
+}
+@media (max-width: 899px) {
+  .app-shell.v2 .knowledge-page .knowledge-toolbar .visual-search { flex-basis: 100%; }
+  .app-shell.v2 .knowledge-page .knowledge-toolbar .visual-controls { flex: 1 1 auto; flex-wrap: wrap; }
+  .app-shell.v2 .knowledge-page .visual-filter-disclosure .filter-bar { right: auto; left: 0; width: min(420px, 92vw); }
+}
+@media (max-width: 850px) {
+  .app-shell.v2 .overview-head h1 { font: var(--type-title-compact); letter-spacing: -0.02em; }
+}
+@media (max-width: 599px) {
+  .app-shell.v2 .hook-lab-page .hook-lab-body { padding: 16px 18px 20px; }
+  .app-shell.v2 .works-page .favorites-bar { padding: 10px 14px; }
+  .app-shell.v2 .favorites-panel .sync-stats,
+  .app-shell.v2 .favorites-panel .sync-boards,
+  .app-shell.v2 .favorites-panel .sync-message { padding-left: 0; }
+  .app-shell.v2 .inbox-page .inbox-submit-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .app-shell.v2 .inbox-page .inbox-submit-grid > .inbox-compose,
+  .app-shell.v2 .inbox-page .inbox-submit-grid > .inbox-side { grid-column: span 4; }
+  .app-shell.v2 .overview-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+  .app-shell.v2 .overview-kpi { grid-column: span 2; padding: 14px 16px 12px; }
+  .app-shell.v2 .overview-kpi .kpi-value { font-size: 26px; line-height: 32px; }
+  .app-shell.v2 .overview-kpi .kpi-hint { white-space: normal; overflow: visible; text-overflow: clip; line-height: 15px; }
+  .app-shell.v2 .overview-page .work-cover-grid > .work-cover-card { grid-column: span 2; }
+  .app-shell.v2 .visual-report-dates { max-width: none; }
+}
+@media (max-width: 420px) {
+  .app-shell.v2 .overview-kpi .kpi-label { white-space: normal; }
+}

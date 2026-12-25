@@ -1,14 +1,135 @@
 import math
+import threading
+from collections import OrderedDict
 from datetime import datetime, time, timedelta
 from functools import lru_cache
 from zoneinfo import ZoneInfo
-from sqlalchemy import select, func, cast, Text, or_
+from sqlalchemy import event, select, func, cast, Text, or_
+from sqlalchemy.orm import Session as OrmSession
 from .config import settings
 from .db import now, utc
 from . import knowledge_tags
 from .adapters import ProcessingError
 from .models import Analysis, Asset, Knowledge, Work, Creator, Embedding, Relation, Report, Segment
 from .providers import provider_for, tokens, mock_embedding
+
+# Cache scalar search inputs, never Session-bound model instances. A dedicated
+# SQLite revision counter observes changes to searchable tables across processes.
+_SEARCH_CACHE = OrderedDict()
+_SEARCH_CACHE_LOCK = threading.RLock()
+_SEARCH_VERSION_CONNECTION = None
+_SEARCH_VERSION = None
+_SEARCH_SCHEMA = None
+
+
+@event.listens_for(OrmSession, 'after_begin')
+def track_search_transaction(session, transaction, connection):
+    if transaction.parent is None and connection.dialect.name == 'sqlite':
+        session.info['search_initial_changes'] = connection.connection.driver_connection.total_changes
+
+
+@event.listens_for(OrmSession, 'after_flush')
+def mark_search_writes(session, flush_context):
+    session.info['search_uncommitted_writes'] = True
+
+
+@event.listens_for(OrmSession, 'after_transaction_end')
+def clear_search_writes(session, transaction):
+    if transaction.parent is None:
+        session.info.pop('search_uncommitted_writes', None)
+        session.info.pop('search_initial_changes', None)
+
+
+def search_inputs(db, key, load):
+    global _SEARCH_VERSION_CONNECTION, _SEARCH_VERSION, _SEARCH_SCHEMA
+    if db.bind.dialect.name != 'sqlite' or db.new or db.dirty or db.deleted:
+        return load()
+    # In-memory test databases and uncommitted writes use their transaction view.
+    if not db.bind.url.database or db.bind.url.database == ':memory:':
+        return load()
+    if db.info.get('search_uncommitted_writes'):
+        return load()
+    connection = db.connection().connection.driver_connection
+    if connection.total_changes != db.info.get('search_initial_changes', connection.total_changes):
+        return load()
+    with _SEARCH_CACHE_LOCK:
+        identity = str(db.bind.url)
+        if _SEARCH_VERSION_CONNECTION is None or _SEARCH_VERSION[0] != identity:
+            if _SEARCH_VERSION_CONNECTION is not None:
+                _SEARCH_VERSION_CONNECTION.close()
+            import sqlite3
+            _SEARCH_VERSION_CONNECTION = sqlite3.connect(db.bind.url.database, check_same_thread=False, timeout=30)
+            _SEARCH_VERSION = (identity, None)
+            _SEARCH_SCHEMA = None
+        schema = _SEARCH_VERSION_CONNECTION.execute('PRAGMA schema_version').fetchone()[0]
+        if schema != _SEARCH_SCHEMA:
+            _SEARCH_VERSION_CONNECTION.execute(
+                'CREATE TABLE IF NOT EXISTS search_cache_revision (id INTEGER PRIMARY KEY CHECK (id=1), revision INTEGER NOT NULL)')
+            _SEARCH_VERSION_CONNECTION.execute('INSERT OR IGNORE INTO search_cache_revision VALUES (1, 0)')
+            for table in ('knowledge_items', 'knowledge_embeddings', 'works', 'creators',
+                          'analysis_runs', 'learning_reflections', 'work_assets', 'work_segments'):
+                for operation in ('INSERT', 'UPDATE', 'DELETE'):
+                    _SEARCH_VERSION_CONNECTION.execute(
+                        f'CREATE TRIGGER IF NOT EXISTS search_revision_{table}_{operation} AFTER {operation} ON {table} '
+                        'BEGIN UPDATE search_cache_revision SET revision=revision+1 WHERE id=1; END')
+            _SEARCH_VERSION_CONNECTION.commit()
+            _SEARCH_SCHEMA = _SEARCH_VERSION_CONNECTION.execute('PRAGMA schema_version').fetchone()[0]
+            _SEARCH_CACHE.clear()
+        version = _SEARCH_VERSION_CONNECTION.execute('SELECT revision FROM search_cache_revision WHERE id=1').fetchone()[0]
+        if _SEARCH_VERSION != (identity, version):
+            _SEARCH_CACHE.clear()
+            _SEARCH_VERSION = (identity, version)
+        if key not in _SEARCH_CACHE:
+            _SEARCH_CACHE[key] = load()
+            if len(_SEARCH_CACHE) > 8:
+                _SEARCH_CACHE.popitem(last=False)
+        else:
+            _SEARCH_CACHE.move_to_end(key)
+        return _SEARCH_CACHE[key]
+
+
+def search_rows(db, statement):
+    compiled = statement.compile()
+    key = ('rows', str(compiled), repr(compiled.params))
+    return search_inputs(db, key, lambda: list(db.execute(statement)))
+
+
+def semantic_scores(db, statement, rows, embeddings_by_model):
+    import numpy as np
+
+    compiled = statement.compile()
+    def prepare():
+        groups = {}
+        for row in rows:
+            if row.embedding:
+                groups.setdefault((row.embedding_model, row.embedding_dimension), []).append(row)
+        result = []
+        for (model, dimension), group in groups.items():
+            valid = [row for row in group if len(row.embedding) == dimension]
+            matrix = np.asarray([row.embedding for row in valid], dtype=np.float64).reshape(-1, dimension)
+            norms = np.sqrt(np.einsum('ij,ij->i', matrix, matrix))
+            matrix /= np.where(norms > 0, norms, 1)[:, None]
+            matrix.flags.writeable = False
+            result.append((model, dimension, [row.id for row in valid], matrix))
+        return result
+
+    groups = search_inputs(db, ('vectors', str(compiled), repr(compiled.params)), prepare)
+    result = {}
+    for model, dimension, identities, matrix in groups:
+        vector = embeddings_by_model.get(model)
+        if vector is None or len(vector) != dimension:
+            continue
+        query = np.asarray(vector, dtype=np.float64)
+        query /= math.hypot(*vector) or 1
+        values = np.einsum('ij,j->i', matrix, query, optimize=False)
+        result.update(zip(identities, values))
+    return result
+
+
+@lru_cache(maxsize=32768)
+def document_terms(value):
+    return frozenset(TERM_CANONICAL.get(word, word) for word in value.split())
+
 
 # Keep source tokens verbatim; normalize equivalent wording only while searching.
 TERM_GROUPS = [('服装', '衣物', '衣服', '服饰', '衣装'), ('网站', '网页', '站点')]
@@ -74,6 +195,7 @@ def filtered_query(filters):
     return query
 
 
+@lru_cache(maxsize=65536)
 def normalize(text):
     return ''.join(text.casefold().split())
 
@@ -93,7 +215,7 @@ def visual_records(db, filters, *, asset_id=None):
         statement = statement.where(Asset.id == asset_id)
     # ponytail: scan existing captions in memory. A full-text index can replace this when the library outgrows the scan.
     images = {}
-    for row in db.execute(work_filters(statement, filters)):
+    for row in search_rows(db, work_filters(statement, filters)):
         images.setdefault(row.id, []).append(row)
     for segments in images.values():
         row = segments[0]
@@ -121,8 +243,11 @@ def visual_record(row, segments, caption, ocr, text, score):
 def visual_hits(db, query, words, filters):
     # Substring matching keeps OCR names and Chinese compounds discoverable even when segmentation differs.
     terms = [word for word in words if len(word) > 1 and word not in VISUAL_GENERIC]
-    related = {word: VISUAL_RELATED.get(word, ()) for word in terms}
     phrase = normalize(query)
+    # An empty or single-character query can never match a visual record; skip loading every asset/segment row.
+    if not terms and len(phrase) <= 1:
+        return
+    related = {word: VISUAL_RELATED.get(word, ()) for word in terms}
     brand_query = 'logo' in words or '字标' in words or '标志设计' in phrase
     for row, segments, caption, ocr, text in visual_records(db, filters):
         haystack = normalize(text)
@@ -154,7 +279,9 @@ def search(db, query='', filters=None, limit=20, offset=0, sort='relevance', *, 
     filters = filters or {}
     statement = filtered_query(filters)
     from .reflections import records as reflection_records
-    reflections = reflection_records(db, filters)
+    from .reflections import context_digest_for_view
+    reflection_key = ('reflections', repr(sorted(filters.items())), context_digest_for_view())
+    reflections = search_inputs(db, reflection_key, lambda: reflection_records(db, filters))
     if not query.strip():
         total = db.scalar(select(func.count()).select_from(statement.with_only_columns(Knowledge.id).subquery()))
         order = [Knowledge.created_at.asc(), Knowledge.id.asc()] if sort == 'oldest' else [Knowledge.created_at.desc(), Knowledge.id.desc()]
@@ -210,14 +337,17 @@ def search(db, query='', filters=None, limit=20, offset=0, sort='relevance', *, 
         rows = db.execute(scores.where(direct_match))
     else:
         # ponytail: SQLite ranks the full eligible corpus to preserve exact totals.
-        rows = db.execute(scores)
+        rows = search_rows(db, scores)
+    batched = semantic_scores(db, scores, rows, embeddings_by_model) if (
+        db.bind.dialect.name == 'sqlite' and embeddings_by_model and not exact) else None
     ranked = []
     word_count = max(1, len(words))
     for row in rows:
-        document_words = {TERM_CANONICAL.get(word, word) for word in row.tokens.split()}
+        document_words = document_terms(row.tokens)
         lexical = len(words & document_words) / word_count
         vector = embeddings_by_model.get(row.embedding_model) if embeddings_by_model else None
-        semantic = similarity(vector, row.embedding) if vector is not None and len(vector) == row.embedding_dimension else 0.0
+        semantic = (batched.get(row.id, 0.0) if batched is not None else
+                    similarity(vector, row.embedding) if vector is not None and len(vector) == row.embedding_dimension else 0.0)
         score = .65 * lexical + .35 * max(0, semantic) if not exact else 0
         if phrase in normalize(row.title):
             score = 1.0

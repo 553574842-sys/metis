@@ -1,13 +1,15 @@
+import { clearDataCache } from './dataCache'
+
 export type Creator = { id: string; display_name: string; platform: string; profile_url: string; tracking_state: string; history_scan_state: string; access_state: string; source_mode: string; work_count: number; next_check_at: string | null }
 export type KnowledgeTag = { id: string; label: string; count?: number }
 export type Evidence = { knowledge_item_id: string; work_id: string; creator_id: string; title: string; summary: string; creator: string; platform: string; source_url: string; evidence_excerpt: string; relevance: number; source_mode: string; analysis_mode: string; claim_kind: string; item_type: string; tags?: KnowledgeTag[]; learned_at?: string; image_asset_id?: string }
-export type Work = { id: string; creator_id: string; creator: string; platform: string; title: string; body_text: string; hashtags: string[]; source_mode: string; analysis_mode: string; original_url: string; processing_state: string; content_type: string; published_at: string | null; identity_unverified: boolean }
+export type Work = { id: string; creator_id: string; creator: string; platform: string; title: string; body_text: string; hashtags: string[]; source_mode: string; analysis_mode: string; original_url: string; processing_state: string; content_type: string; published_at: string | null; identity_unverified: boolean; hook_lab_status?: string; cover_url?: string | null }
 export type Job = { id: string; work_id: string | null; job_type: string; state: string; attempt_count: number; next_retry_at: string | null; last_error_message: string | null; last_error_code: string | null }
 export type Alert = { id: string; severity: string; message: string; category: string; created_at: string; read_at: string | null; resolved_at: string | null }
 export type DailyReport = { id: string; report_date: string; revision: number; status: string; generated_at: string; partial_reason: string | null; content_zh: { summary_zh: string; highlights: Evidence[]; work_count: number; knowledge_count: number; relation_count: number; topics: string[]; contains_mock: boolean } }
 export type Asset = { id: string; asset_type: string; source_order: number; url: string }
 export type Segment = { id: string; segment_type: string; raw_text: string; zh_text: string; start_ms: number | null; image_asset_id: string | null }
-export type WorkDetail = Work & { assets: Asset[]; segments: Segment[]; jobs: Job[]; temporary_video_present: boolean; analysis: { provider: string; output: { summary_zh: string; creator_thoughts: string[]; expression_style: string[]; action_steps: string[]; limitations: string[] } } | null; knowledge_items: { id: string; title: string; content_zh: string; content_original: string; claim_kind: string }[] }
+export type WorkDetail = Work & { text_sources?: { id: string; source: string; raw_text: string; fetched_at: string; error_code?: string; quality: { warnings?: string[] } }[]; assets: Asset[]; segments: Segment[]; jobs: Job[]; temporary_video_present: boolean; analysis: { provider: string; output: { summary_zh: string; creator_thoughts: string[]; expression_style: string[]; action_steps: string[]; limitations: string[] } } | null; knowledge_items: { id: string; title: string; content_zh: string; content_original: string; claim_kind: string }[] }
 export type Answer = { answer_zh: string; status: string; citations: Evidence[]; limitations: string[] }
 export type Overview = { creator_count: number; tracking_count: number; work_count: number; knowledge_count: number; today_knowledge_count: number; states: Record<string, number>; unread_alerts: number; today: string; mode: string; recent_knowledge: Evidence[]; recent_works: Work[] }
 export type Relation = { id: string; source_title: string; target_title: string; relation_type: string; source_url: string; target_url: string; evidence: { reason: string; claim_kind: string; source_excerpt: string; target_excerpt: string } }
@@ -27,7 +29,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   const response = await fetch('/api/v1' + path, { credentials: 'include', ...options, headers })
   if (!response.ok) {
     const data = await response.json().catch(() => ({}))
-    if (response.status === 401 && !path.startsWith('/auth')) window.dispatchEvent(new Event('atlas:unauthorized'))
+    if (response.status === 401 && !path.startsWith('/auth') && !path.startsWith('/account')) { clearDataCache(); window.dispatchEvent(new Event('atlas:unauthorized')) }
     throw new ApiError(data.error?.message ?? `请求失败（${response.status}）`, response.status)
   }
   return response.json()

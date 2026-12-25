@@ -1,7 +1,7 @@
 import re
 from dataclasses import dataclass
 from typing import Protocol
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlsplit, urlunsplit, parse_qs
 from .config import settings
 
 
@@ -39,27 +39,44 @@ def parse_profile(url: str, platform=None):
     safe_url(url)
     parts = urlsplit(url.strip())
     host = parts.hostname.lower()
+    identity, detected, normalized = None, None, None
     if host in {'www.douyin.com', 'douyin.com'}:
         match = re.fullmatch(r'/user/([\w-]+)/?', parts.path)
         detected = 'douyin'
+        if match:
+            identity = match.group(1)
+            normalized = urlunsplit((parts.scheme, host, parts.path.rstrip('/'), '', ''))
     elif host in {'www.xiaohongshu.com', 'xiaohongshu.com'}:
-        match = re.fullmatch(r'/user/profile/([\w-]+)/?', parts.path)
         detected = 'xiaohongshu'
+        board = re.fullmatch(r'/board/([0-9a-f]{24})/?', parts.path)
+        profile = re.fullmatch(r'/user/profile/([\w-]+)/?', parts.path)
+        if board:
+            # 收藏专辑（收藏夹）页：/board/<id>
+            identity = 'board:' + board.group(1)
+            normalized = urlunsplit((parts.scheme, host, '/board/' + board.group(1), '', ''))
+        elif profile and 'fav' in parse_qs(parts.query).get('tab', []):
+            # 自己的收藏页：/user/profile/<id>?tab=fav —— 读取已登录账号的收藏笔记
+            identity = 'favorites'
+            normalized = urlunsplit((parts.scheme, host, profile.group(0).rstrip('/'), 'tab=fav', ''))
+        elif profile:
+            identity = profile.group(1)
+            normalized = urlunsplit((parts.scheme, host, parts.path.rstrip('/'), '', ''))
     elif host == 'example.invalid':
         match = re.fullmatch(r'/mock/(douyin|xiaohongshu)/user/([\w-]+)/?', parts.path)
-        detected = match.group(1) if match else None
+        if match:
+            detected = match.group(1)
+            identity = match.group(2)
+            normalized = urlunsplit((parts.scheme, host, parts.path.rstrip('/'), '', ''))
     else:
-        raise ValueError('请使用抖音 /user/ 或小红书 /user/profile/ 的完整主页链接。短链需先自行打开后复制主页地址。')
-    if not match or (platform and platform != detected):
+        raise ValueError('请使用抖音 /user/ 或小红书 /user/profile/ 主页链接；小红书也可粘贴自己的收藏页（/user/profile/<ID>?tab=fav）或收藏专辑（/board/<ID>）链接。')
+    if not identity or (platform and platform != detected):
         raise ValueError('无法识别创作者主页或平台不匹配')
-    identity = match.group(2) if host == 'example.invalid' else match.group(1)
-    normalized = urlunsplit((parts.scheme, host, parts.path.rstrip('/'), '', ''))
     return {'platform': detected, 'platform_creator_id': identity, 'normalized_profile_url': normalized}
 
 
 # 只允许保存内容字段；上游其他字段在日志、模型请求和持久化前丢弃。
 CONTENT_FIELDS = {'platform', 'platform_work_id', 'original_url', 'title', 'body_text',
-                  'hashtags', 'published_at', 'content_type'}
+                  'hashtags', 'published_at', 'content_type', 'author'}
 
 
 def content_whitelist(payload):
@@ -149,6 +166,26 @@ class XiaohongshuAdapter(RestrictedAdapter):
     def __init__(self):
         super().__init__('xiaohongshu')
 
+    def _browser(self):
+        if not settings.platform_requests_enabled or settings.adapter_xhs_mode != 'browser':
+            raise ProcessingError('ACCESS_NOT_CONFIGURED', '真实平台接入尚未启用。', False, severe=True)
+        from .xhs import BrowserXhsAdapter
+        if not hasattr(self, '_client'):
+            self._client = BrowserXhsAdapter()
+        return self._client
+
+    def list_creator_works(self, creator_ref, cursor=None):
+        return self._browser().list_creator_works(creator_ref, cursor)
+
+    def fetch_work_detail(self, work_ref):
+        return self._browser().fetch_work_detail(work_ref)
+
+    def obtain_authorized_media(self, work_ref):
+        return self._browser().obtain_authorized_media(work_ref)
+
+    def normalize_source_url(self, supplied_url):
+        return self._browser().normalize_source_url(supplied_url)
+
 
 class ManualImportAdapter:
     def normalize_source_url(self, supplied_url):
@@ -169,6 +206,11 @@ def capabilities():
     if settings.adapter_douyin_mode == 'browser':
         rows[0].update(real_status='limited', message='使用本机独立浏览器会话采集公开作品；历史分页需要有效登录，限制访问时会停止。覆盖范围以每次扫描记录为准。')
         rows[0]['capabilities'].update(list_works='browser_session', work_detail='browser_session',
+                                       download_image='browser_session', temporary_video='browser_session',
+                                       original_link='identity_checked')
+    if settings.adapter_xhs_mode == 'browser':
+        rows[1].update(real_status='limited', message='使用本机独立浏览器会话采集公开笔记；已真实验证创作者扫描、图文/视频详情与媒体下载。需要有效登录会话，限制访问时会停止。覆盖范围以每次扫描记录为准。')
+        rows[1]['capabilities'].update(list_works='browser_session', work_detail='browser_session',
                                        download_image='browser_session', temporary_video='browser_session',
                                        original_link='identity_checked')
     return rows

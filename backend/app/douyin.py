@@ -9,7 +9,7 @@ from urllib.parse import urlsplit, urljoin
 
 import httpx
 from .adapters import ProcessingError, content_whitelist, parse_profile
-from .config import ROOT, settings
+from .config import ROOT, BUNDLE, settings
 
 _BROWSER_LOCK = threading.Lock()
 _WORK_ID = re.compile(r'\d{10,25}')
@@ -50,7 +50,7 @@ class BrowserDouyinAdapter:
         try:
             # ponytail: one browser per process; use a shared browser service if
             # capture is later deployed across multiple worker processes.
-            command = [node, str(ROOT / 'scripts' / 'douyin-browser.cjs')]
+            command = [node, str(BUNDLE / 'scripts' / 'douyin-browser.cjs')]
             request = {'action': action, 'id': identity, 'cursor': cursor,
                        'channel': settings.douyin_browser_channel, 'timeout': settings.douyin_browser_timeout,
                        'session': str(settings.douyin_session_file.resolve())}

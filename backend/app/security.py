@@ -98,9 +98,9 @@ def admin(key=Depends(authenticate)):
     return key
 
 
-def create_session(db, local=False):
+def create_session(db, local=False, name=None):
     token, csrf = secrets.token_urlsafe(40), secrets.token_urlsafe(32)
-    db.add(Key(name='local' if local else 'admin', key_hash=digest(token), csrf_hash=digest(csrf),
+    db.add(Key(name=name or ('local' if local else 'admin'), key_hash=digest(token), csrf_hash=digest(csrf),
                kind='local_session' if local else 'session', scope='admin', expires_at=now() + timedelta(hours=12)))
     db.commit()
     return token, csrf

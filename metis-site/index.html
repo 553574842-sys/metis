@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Metis 墨提斯是一个个人创作者知识库。把抖音视频、小红书图文和本地资料整理成可检索、可引用、可复用的知识。">
+  <meta name="theme-color" content="#f8f9fa">
+  <title>Metis 墨提斯 · 个人创作者知识库</title>
+  <link rel="icon" href="assets/metis.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-en="Skip to content">跳到正文</a>
+  <header class="site-header" id="top">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top"><img src="assets/metis.svg" alt="Metis 墨提斯" width="90" height="24"></a>
+      <nav aria-label="主导航" data-en-label="Main navigation">
+        <a href="#workflow" data-en="How it works">工作流程</a>
+        <a href="#example" data-en="Try an example">上手示例</a>
+        <a href="#platforms" data-en="Platform support">平台支持</a>
+      </nav>
+      <div class="header-actions">
+        <a class="language" id="language" href="?lang=en" lang="en" hreflang="en">EN</a>
+        <a class="button button-small button-outline" href="https://github.com/553574842-sys/metis">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="wrap hero" aria-labelledby="hero-title">
+      <p class="kicker hero-kicker" data-en="A personal library for learning from creators">个人创作者知识库</p>
+      <h1 id="hero-title">
+        <span data-en="Turn saved posts">把收藏变成</span>
+        <span data-en="into knowledge.">可回查的知识。</span>
+      </h1>
+      <div class="hero-copy">
+        <p class="hero-description" data-en="Bring Douyin videos, Xiaohongshu posts, and local material into one library. Search for what creators taught, trace it back to the source, and use it in your own projects.">把抖音视频、小红书图文和本地资料整理成带出处的知识。下次做项目时，按关键词或问题找回创作者的做法，回到原作核对，再用到自己的工作里。</p>
+        <div class="actions">
+          <a class="button button-primary" href="#download" data-en="Get the Windows preview">获取 Windows 预览版</a>
+          <a class="button button-outline" href="#video"><span class="play-icon" aria-hidden="true"></span><span data-en="Watch the 40-second demo">看 40 秒演示</span></a>
+        </div>
+      </div>
+      <figure class="hero-figure">
+        <img src="assets/knowledge-detail.png" width="744" height="447" alt="Metis Windows 预览版的知识条目和原文依据，画面标有 Mock 演示" data-en-alt="A knowledge entry and its evidence in the Metis Windows preview, marked as mock data" fetchpriority="high">
+        <figcaption class="hero-reference">
+          <span><small data-en="Sample knowledge entry">知识条目示意</small><strong data-en="Ask for an example before interpreting">先追问实例，再归纳观点</strong></span>
+          <a href="#example" data-en="See source">查看出处</a>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="workflow" class="wrap section workflow" aria-labelledby="workflow-title">
+      <div class="section-heading">
+        <p class="kicker" data-en="How it works">工作流程</p>
+        <h2 id="workflow-title" data-en="From a saved work to a citable insight.">从一份作品，到可引用的知识</h2>
+      </div>
+      <ol class="steps">
+        <li>
+          <h3 data-en="Import and organize">导入与归档</h3>
+          <p data-en="Add video, images, or text you have permission to use. Attach the original link if you have it, then find the work by creator in the library.">手动添加有权使用的视频、图片或文字，有作品链接时一并填写。归档后可按创作者查找作品。</p>
+        </li>
+        <li>
+          <h3 data-en="Analyze and extract">解析与提炼</h3>
+          <p data-en="Configured models can transcribe speech and analyze frames, images, and text to extract methods and examples with evidence. Learning Progress shows what is still running and why a task failed.">配置模型后可转写讲解、分析画面或图文，提炼带原文依据的观点、案例和方法。在「学习进度」可查看处理状态和失败原因。</p>
+        </li>
+        <li>
+          <h3 data-en="Search and check the source">检索与回查</h3>
+          <p data-en="Search by keyword, or ask a question after configuring a model. Compare creators’ approaches and follow the citations to the original material or supporting excerpt.">按关键词检索，或配置模型后带着问题提问。比较不同创作者的做法，再顺着引用核对原作或对应的依据。</p>
+        </li>
+      </ol>
+    </section>
+
+    <section id="example" class="example-section" aria-labelledby="example-title">
+      <div class="wrap section example">
+        <div class="example-intro">
+          <p class="kicker" data-en="Interactive example">交互示例</p>
+          <h2 id="example-title"><span data-en="Start with a question.">带着问题来，</span><span data-en="Check what supports it.">顺着引用看原文</span></h2>
+          <p data-en="Imagine you’re preparing your first user interview. Pick a question, then open a citation to see which excerpt supports the answer.">假设你正在准备第一次用户访谈。选一个问题，再展开引用，看看哪段原文支持这条回答。</p>
+          <div class="questions" hidden role="group" aria-label="选择示例问题" data-en-label="Choose an example question">
+            <button type="button" aria-pressed="true" aria-controls="answer" data-question="opening" data-en="How should I open the interview?">访谈开场怎么问？</button>
+            <button type="button" aria-pressed="false" aria-controls="answer" data-question="notes" data-en="How should I take notes?">怎么记下有用的原话？</button>
+            <button type="button" aria-pressed="false" aria-controls="answer" data-question="compare" data-en="Where do the two approaches agree?">两位作者哪些做法一致？</button>
+          </div>
+        </div>
+
+        <article class="example-card" id="answer" aria-live="polite" aria-atomic="false">
+          <header class="example-card-header">
+            <strong data-en="Knowledge Center">AI 知识中心</strong>
+            <span data-en="Fictional example · Preset">虚构示例 · 预设内容</span>
+          </header>
+          <div class="answer-body">
+            <p class="answer-question" id="answer-question">访谈开场怎么问？</p>
+            <h3 id="answer-title">先追问实例，再归纳观点</h3>
+            <p id="answer-text">请对方回忆上一次遇到问题的情境。先听清他们做了什么，再问哪个环节最费劲。</p>
+            <p class="cite-label" data-en="Supporting excerpts">原文依据</p>
+            <div class="citations" id="citations">
+              <details class="citation">
+                <summary><span class="cite-time">00:42</span><span>《第一次做用户访谈》</span></summary>
+                <blockquote>“可以从‘你上次遇到这个问题是什么时候’问起。请对方把当时做的事讲一遍，听完再问哪里最费劲。”</blockquote>
+                <p>虚构创作者林川 · 视频转写</p>
+              </details>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="video" class="wrap section video-section" aria-labelledby="video-title">
+      <div class="video-copy">
+        <p class="kicker" data-en="Product walkthrough">产品流程演示</p>
+        <h2 id="video-title"><span data-en="See the whole flow">40 秒看完</span><span data-en="in 40 seconds.">一次学习流程</span></h2>
+        <p data-en="Follow a saved work from import and analysis to finding the original evidence again. The video is silent, with Chinese on-screen text.">从收藏、归档到跨作者比较与引用溯源，快速了解一份作品怎么变成之后找得到的知识。视频为无声版，含中文字幕。</p>
+        <a class="text-link" href="https://github.com/553574842-sys/metis/releases/download/v0.1.0-preview/Metis-40.mp4" data-en="Get the MP4 from GitHub">在 GitHub 获取 MP4</a>
+        <details class="video-transcript">
+          <summary data-en="Read the walkthrough transcript">阅读流程文字说明</summary>
+          <p data-en="Import the videos, posts, and notes you want to learn from and organize them by creator. With a model configured, Metis extracts viewpoints, examples, and methods with their sources. When you start a new project, search with a question, compare creators’ methods, and follow the citations before choosing what to reuse.">导入想学的视频、图文和笔记，按创作者归档。模型配置完成后，Metis 会把观点、案例和做法提炼成知识条目并保留出处。做新项目时，带着问题来检索，比较不同创作者的做法，再顺着引用回到原作核对。</p>
+        </details>
+      </div>
+      <video id="walkthrough" controls playsinline preload="none" width="1152" height="648" poster="assets/demo-poster.webp" aria-label="40 秒 Metis 流程演示" data-en-label="40-second Metis walkthrough">
+        <source src="assets/metis-40.mp4" type="video/mp4">
+      </video>
+    </section>
+
+    <section id="platforms" class="platform-section" aria-labelledby="platforms-title">
+      <div class="wrap section platform-content">
+        <div class="section-heading">
+          <p class="kicker" data-en="Platform support">平台支持</p>
+          <h2 id="platforms-title" data-en="What can I bring into Metis?">哪些内容可以导入？</h2>
+          <p data-en="Start with material you have permission to use. Both platforms support manual import in the Windows preview.">从你有权使用的素材开始。Windows 预览版通过手动导入支持两个平台。</p>
+        </div>
+        <dl class="platform-list">
+          <div>
+            <dt data-en="Douyin">抖音</dt>
+            <dd>
+              <p data-en="Import downloaded videos and attach the original work link.">可导入已有视频文件，并附上原作品链接。</p>
+              <details>
+                <summary data-en="About the development CLI integration">开发版 CLI 接入情况</summary>
+                <p data-en="After authorizing your account and configuring the official Douyin CLI, the development version can sync favorites one page at a time. Access to other creators’ video text may be restricted. Media fallback requires its own configuration.">开发版配置官方抖音 CLI 并扫码授权后，可分页同步授权账号的收藏。读取他人视频文本可能受平台权限限制，媒体回退需要另行配置。</p>
+              </details>
+            </dd>
+          </div>
+          <div>
+            <dt data-en="Xiaohongshu">小红书</dt>
+            <dd><p data-en="Import video, images, and text manually. In-app search, creator scraping, and automatic import from links are currently unavailable.">可手动导入视频、图片和文字。小红书站内搜索、账号作品抓取和链接自动采集目前不可用。</p></dd>
+          </div>
+          <div>
+            <dt data-en="Local material">本地素材</dt>
+            <dd><p data-en="Import video, images, or text you already have. Add the source link if you want to find the original later.">已有的视频、图片和文字可手动导入。保留原作品链接，方便之后回查。</p></dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="download" class="wrap section get-section" aria-labelledby="download-title">
+      <div class="download-card">
+        <div>
+          <p class="kicker">Windows x64 · v0.1.0-preview</p>
+          <h2 id="download-title" data-en="Try it on your computer.">在本机用示例走一遍</h2>
+          <p data-en="The portable preview comes with a fictional library. Try it offline without an account or API key.">便携预览版内置虚构资料库。示例可离线体验，无需注册或填写密钥。</p>
+          <a class="button button-primary" href="https://github.com/553574842-sys/metis/releases/download/v0.1.0-preview/Metis-Windows-x64.zip" data-en="Download Windows x64 ZIP">下载 Windows x64 ZIP</a>
+          <a class="text-link release-link" href="https://github.com/553574842-sys/metis/releases/tag/v0.1.0-preview" data-en="View the GitHub release">查看 GitHub 发布页</a>
+        </div>
+        <ol class="install-list">
+          <li data-en="Extract the ZIP into a folder you can write to.">把 ZIP 完整解压到有写入权限的文件夹。</li>
+          <li><span data-en="Double-click">双击</span> <code>Metis.cmd</code><span data-en=". Your browser will open automatically. Keep the launcher window open while using Metis.">，等待浏览器自动打开。使用期间保留启动窗口。</span></li>
+          <li data-en="Open a sample work, search for a keyword in the Knowledge Center, and follow a citation back to the work.">打开一份示例作品，再到「AI 知识中心」搜作品里的关键词，试着从知识条目回到原作。</li>
+        </ol>
+      </div>
+      <div class="project-details">
+        <details>
+          <summary data-en="How do I analyze my own material?">如何用 AI 分析自己的素材？</summary>
+          <p data-en="Start the preview once, then close the launcher. Configure a model provider, model names, and API key in the generated .env file using .env.example as a guide. Set CLOUD_CALLS_ENABLED=true and restart. The configured provider receives material for processing and sets any charges.">先启动一次预览版，然后关闭启动窗口。参照解压目录中的 .env.example，在生成的 .env 中填写模型服务、模型名和密钥，设定 CLOUD_CALLS_ENABLED=true 后重启。分析素材时会把待处理内容发给你配置的模型服务，费用以该服务为准。</p>
+        </details>
+        <details>
+          <summary data-en="Where is my library stored?">资料存在哪里？</summary>
+          <p data-en="The portable preview stores your library and material in the data/ folder where you extracted it. Configuration is stored in .env and .env.local. Quit Metis before backing up or moving the folder.">便携版把知识和素材保存在解压目录的 data/，本机配置保存在 .env 和 .env.local。备份或迁移前先退出程序。</p>
+        </details>
+        <details>
+          <summary data-en="What does the source license allow?">公开源码的许可范围是什么？</summary>
+          <p data-en="Metis uses the Metis Source License 1.0. You can use and modify it for personal or internal work, including paid client work, and use the resulting work commercially. Free standalone redistribution requires the license and copyright notice, plus a record of any changes. Selling Metis, incorporating it into commercial offerings for others, and providing paid hosting require prior written permission.">Metis 使用 Metis 源码许可证 1.0。可用于个人或组织内部工作，包括辅助付费客户项目，成果可商用。免费分享独立副本时须附许可、版权声明并注明修改。转售、集成到对外商业产品或服务、提供收费托管均须事先获得书面许可。</p>
+          <p class="license-links"><a class="text-link" href="https://github.com/553574842-sys/metis/blob/main/LICENSE" data-en="License (English original)">许可证英文原文</a> <a class="text-link" href="https://github.com/553574842-sys/metis/blob/main/LICENSE.zh-CN.md" data-en="Simplified Chinese translation">简体中文译文</a></p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <a class="brand" href="#top"><img src="assets/metis.svg" alt="Metis 墨提斯" width="75" height="20"></a>
+      <div class="footer-links">
+        <a href="https://github.com/553574842-sys/metis" data-en="Source on GitHub">GitHub 源码</a>
+        <a href="https://github.com/553574842-sys/metis/blob/main/README.md" data-en="Project README" id="readme">项目说明</a>
+        <a href="https://github.com/553574842-sys/metis/blob/main/LICENSE" data-en="License">使用许可</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
+

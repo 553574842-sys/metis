@@ -6,12 +6,14 @@ import secrets
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'backend'))
+BUNDLE = Path(os.environ.get('METIS_BUNDLE') or Path(__file__).resolve().parents[1])
+ROOT = Path(os.environ.get('METIS_HOME') or BUNDLE)
+sys.path.insert(0, str(BUNDLE / 'backend'))
 
 
 def init_env():
-    example = ROOT / '.env.example'
+    ROOT.mkdir(parents=True, exist_ok=True)
+    example = BUNDLE / '.env.example'
     target = ROOT / '.env'
     if not target.exists():
         value = example.read_text(encoding='utf-8').replace('ADMIN_PASSWORD=CHANGE_ME_USE_INIT_SCRIPT','ADMIN_PASSWORD='+secrets.token_urlsafe(24)).replace(
@@ -27,8 +29,8 @@ def init_env():
 def migrate():
     from alembic.config import Config
     from alembic import command
-    config = Config(str(ROOT/'backend'/'alembic.ini'))
-    config.set_main_option('script_location',str(ROOT/'backend'/'alembic'))
+    config = Config(str(BUNDLE/'backend'/'alembic.ini'))
+    config.set_main_option('script_location',str(BUNDLE/'backend'/'alembic'))
     command.upgrade(config,'head')
     from app.db import Session
     from app.security import initialize_admin
@@ -48,7 +50,7 @@ def demo():
     from app.knowledge import daily_report
     from datetime import datetime
     from zoneinfo import ZoneInfo
-    creators = json.loads((ROOT/'fixtures'/'mock_creators.json').read_text(encoding='utf-8'))
+    creators = json.loads((BUNDLE/'fixtures'/'mock_creators.json').read_text(encoding='utf-8'))
     with Session() as db:
         for creator in creators:
             add_creator(db,CreatorInput(**creator))
@@ -60,7 +62,8 @@ def demo():
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('command',choices=['init','migrate','demo','backup','restore','openapi','prepare-embeddings','capture-link','brain-sync','night-batch'])
+    parser.add_argument('command',choices=['init','migrate','demo','backup','restore','openapi','prepare-embeddings','capture-link','brain-sync','night-batch','sync-favorites'])
+    parser.add_argument('--processing-mode', choices=['text', 'deep'], default='text')
     parser.add_argument('--url')
     parser.add_argument('--creator-id')
     parser.add_argument('--max-videos', type=int, default=10)
@@ -101,6 +104,12 @@ def main():
         from app.brain_sync import enqueue_all
         with Session() as db:
             print(json.dumps(enqueue_all(db), ensure_ascii=False))
+    elif args.command=='sync-favorites':
+        from app.db import Session
+        from app.favorites import enqueue_sync
+        with Session() as db:
+            job = enqueue_sync(db, args.processing_mode)
+            print(json.dumps({'job_id': job.id, 'state': job.state}))
     elif args.command=='night-batch':
         if not args.creator_id:
             parser.error('night-batch 需要 --creator-id')

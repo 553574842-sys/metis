@@ -46,7 +46,7 @@ def tick():
         from .models import Job
         kinds = {job_id: db.get(Job, job_id).job_type for job_id in ids}
     for job_id in ids:
-        (capture_job if kinds[job_id] in {'scan', 'capture'} else analysis_job).delay(job_id)
+        (capture_job if kinds[job_id] in {'scan', 'capture', 'sync_favorites'} else analysis_job).delay(job_id)
     analysis_heartbeat.delay()
 
 

@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import String, Text, JSON, Integer, Float, Boolean, DateTime, ForeignKey, UniqueConstraint, Index, text
+from sqlalchemy import String, Text, JSON, Integer, BigInteger, Float, Boolean, DateTime, ForeignKey, UniqueConstraint, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 from pgvector.sqlalchemy import Vector
 from .db import Base, Row, now
@@ -146,6 +146,18 @@ class LearningReflection(Row, Base):
     completed_at: Mapped[datetime | None] = mapped_column(DT)
 
 
+class HookLabAnalysis(Row, Base):
+    __tablename__ = 'hook_lab_analyses'
+    work_id: Mapped[str] = mapped_column(ForeignKey('works.id'), index=True)
+    analysis_id: Mapped[str] = mapped_column(ForeignKey('analysis_runs.id'), index=True)
+    input_digest: Mapped[str] = mapped_column(String(64), unique=True)
+    status: Mapped[str] = mapped_column(String(20), default='queued')
+    provider: Mapped[str] = mapped_column(String(30), default='mock')
+    model: Mapped[str] = mapped_column(String(150))
+    output: Mapped[dict] = mapped_column(JSON, default=dict)
+    completed_at: Mapped[datetime | None] = mapped_column(DT)
+
+
 class Relation(Row, Base):
     __tablename__ = 'knowledge_relations'
     source_item_id: Mapped[str] = mapped_column(ForeignKey('knowledge_items.id'))
@@ -259,3 +271,32 @@ class ServiceHeartbeat(Base):
     __tablename__ = 'service_heartbeats'
     name: Mapped[str] = mapped_column(String(40), primary_key=True)
     seen_at: Mapped[datetime] = mapped_column(DT, default=now)
+
+
+class WorkTextSource(Row, Base):
+    __tablename__ = 'work_text_sources'
+    work_id: Mapped[str] = mapped_column(ForeignKey('works.id'), index=True)
+    source: Mapped[str] = mapped_column(String(30))
+    raw_text: Mapped[str] = mapped_column(Text, default='')
+    fetched_at: Mapped[datetime] = mapped_column(DT, default=now)
+    quality: Mapped[dict] = mapped_column(JSON, default=dict)
+    error_code: Mapped[str | None] = mapped_column(String(80))
+    log_id: Mapped[str | None] = mapped_column(String(120))
+
+
+class FavoriteSync(Row, Base):
+    __tablename__ = 'favorite_sync_states'
+    account_key: Mapped[str] = mapped_column(String(64), unique=True)
+    since_us: Mapped[int] = mapped_column(BigInteger, default=0)
+    upper_us: Mapped[int | None] = mapped_column(BigInteger)
+    cursor_us: Mapped[int | None] = mapped_column(BigInteger)
+    active_job_id: Mapped[str | None] = mapped_column(String(36))
+
+
+class FavoriteReceipt(Row, Base):
+    __tablename__ = 'favorite_receipts'
+    sync_id: Mapped[str] = mapped_column(ForeignKey('favorite_sync_states.id'), index=True)
+    work_id: Mapped[str] = mapped_column(ForeignKey('works.id'))
+    page_cursor_us: Mapped[int] = mapped_column(BigInteger)
+    author: Mapped[dict] = mapped_column(JSON, default=dict)
+    __table_args__ = (UniqueConstraint('sync_id', 'work_id'),)

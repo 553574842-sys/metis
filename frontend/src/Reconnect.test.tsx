@@ -4,13 +4,14 @@ import { MemoryRouter } from 'react-router-dom'
 import App from './App'
 import { useData } from './hooks'
 import { api, ApiError } from './api'
+import { clearDataCache } from './dataCache'
 
 vi.mock('./api', async original => ({ ...await original<typeof import('./api')>(), api: vi.fn() }))
 vi.mock('./LearningPage', () => ({ LearningPage: () => <p>学习页面已连接</p> }))
 
 const flush = async () => { await act(async () => { await Promise.resolve() }) }
 beforeEach(() => { vi.useFakeTimers(); vi.mocked(api).mockReset() })
-afterEach(() => { cleanup(); vi.clearAllTimers(); vi.useRealTimers() })
+afterEach(() => { cleanup(); clearDataCache(); vi.clearAllTimers(); vi.useRealTimers() })
 
 describe('读取和连接自动恢复', () => {
   it('慢读取不会被五秒轮询叠加，完成后才安排下一次读取', async () => {
@@ -88,7 +89,7 @@ describe('读取和连接自动恢复', () => {
     await flush()
     let fail!: (reason: Error) => void
     vi.mocked(api).mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject }))
-      .mockResolvedValueOnce({}).mockResolvedValueOnce(profile)
+      .mockResolvedValueOnce({ required: false, server_configured: false }).mockResolvedValueOnce({}).mockResolvedValueOnce(profile)
     const restored = vi.fn()
     window.addEventListener('atlas:session-restored', restored)
     await act(async () => {
@@ -98,7 +99,7 @@ describe('读取和连接自动恢复', () => {
     })
     expect(api).toHaveBeenCalledTimes(2)
     await act(async () => { fail(new ApiError('expired', 401)) })
-    expect(api).toHaveBeenCalledTimes(4)
+    expect(api).toHaveBeenCalledTimes(5)
     expect(restored).toHaveBeenCalledTimes(1)
     expect(screen.getByText('学习页面已连接')).toBeInTheDocument()
     window.removeEventListener('atlas:session-restored', restored)

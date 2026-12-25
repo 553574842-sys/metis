@@ -113,7 +113,7 @@ class LocalProvider(CloudProvider):
     def extract_knowledge(self, source):
         # Build identity and references from the actual inputs, as with frame IDs.
         evidence = {key: source.get(key, []) for key in ('transcript_segments', 'ocr_segments', 'visual_segments')}
-        entries = [('title:0', source['title']), ('body:0', source['body_text'])]
+        entries = [('title:0', source['title']), ('body:0', source['body_text']), ('official_text:0', source.get('official_text', ''))]
         for prefix, key, field in (('transcript', 'transcript_segments', 'text_original'),
                                    ('ocr', 'ocr_segments', 'text_original'),
                                    ('visual', 'visual_segments', 'description_zh')):
@@ -133,7 +133,7 @@ class LocalProvider(CloudProvider):
                      'properties': {key: schema['properties'][key] for key in keys}, '$defs': {'Item': item}}
         result = self.structured('从以下带编号的资料提炼独立、有用的中文知识。每条选择最直接的依据编号 evidence_index，'
                                  '以对应资料能支持的范围为准。画面描述只能支持画面中看到的事。summary_zh 简洁概括。\n'
-                                 + json.dumps(dict(enumerate(value for _, value in entries)), ensure_ascii=False), structure)
+                                 + json.dumps({'evidence': dict(enumerate(value for _, value in entries)), 'limitations': source.get('reanalysis_limit', ''), 'text_quality': source.get('text_quality', {})}, ensure_ascii=False), structure)
         try:
             items = result['knowledge_items']
             for item in items:

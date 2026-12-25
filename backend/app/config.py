@@ -1,8 +1,14 @@
+import os
 from pathlib import Path
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ROOT = Path(__file__).resolve().parents[2]
+# BUNDLE is the read-only application directory (source checkout or packaged
+# resources); ROOT is the writable per-user directory for data, runtime files
+# and .env. Desktop builds set METIS_HOME/METIS_BUNDLE; source runs use one dir.
+PROJECT = Path(__file__).resolve().parents[2]
+BUNDLE = Path(os.environ.get('METIS_BUNDLE') or PROJECT)
+ROOT = Path(os.environ.get('METIS_HOME') or PROJECT)
 
 
 class Settings(BaseSettings):
@@ -16,6 +22,9 @@ class Settings(BaseSettings):
     backup_dir: Path = ROOT / 'backups'
     admin_password: str = ''
     local_passwordless: bool = False
+    account_server_url: str = ''
+    account_required: bool = False
+    account_timeout: int = 10
     cookie_secure: bool = False
     redis_url: str = 'redis://localhost:6379/0'
     task_mode: str = 'local'
@@ -40,10 +49,20 @@ class Settings(BaseSettings):
     reflection_provider: str = 'configured'
     reflection_base_url: str = 'http://127.0.0.1:1234/v1'
     reflection_text_model: str = 'creator-atlas-reflection'
+    hook_lab_enabled: bool = True
+    favorites_auto_hook_lab: bool = True
+    douyin_cli_enabled: bool = True
+    douyin_cli_path: str = ''
+    douyin_cli_timeout: int = Field(default=45, ge=5, le=120)
     douyin_browser_channel: str = 'msedge'
     douyin_node_path: str = 'node'
     douyin_session_file: Path = ROOT / 'runtime' / 'douyin-session.json'
     douyin_browser_timeout: int = Field(default=60, ge=5, le=120)
+    xhs_browser_channel: str = 'msedge'
+    xhs_node_path: str = 'node'
+    xhs_session_file: Path = ROOT / 'runtime' / 'xhs-session.json'
+    xhs_token_file: Path = ROOT / 'runtime' / 'xhs-note-tokens.json'
+    xhs_browser_timeout: int = Field(default=60, ge=5, le=120)
     report_hour: int = Field(default=23, ge=0, le=23)
     report_minute: int = Field(default=55, ge=0, le=59)
     min_free_space_mb: int = 256

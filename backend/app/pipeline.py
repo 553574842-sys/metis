@@ -5,7 +5,7 @@ from sqlalchemy import select, update
 from .adapters import adapter_for, content_whitelist, ProcessingError
 from .config import settings
 from .db import now, utc
-from .models import Creator, Scan, Work, Asset, Analysis, Segment, Knowledge, Embedding, Job
+from .models import Creator, Scan, Work, Asset, Analysis, Segment, Knowledge, Embedding, Job, WorkTextSource
 from .media import demo_media, prepare_video, clean_video
 from .providers import provider_for, tokens
 from .schemas import KnowledgeOutput
@@ -52,27 +52,31 @@ def assert_owner(db, job):
         raise ProcessingError('LEASE_LOST', '处理租约已失效，结果未提交。', False)
 
 
-def enqueue_link_capture(db, share_text):
-    from .adapters import DouyinAdapter
-    link = DouyinAdapter().normalize_source_url(share_text)
-    existing = db.scalar(select(Work).where(Work.platform == 'douyin', Work.platform_work_id == link['platform_work_id']))
+def enqueue_link_capture(db, share_text, processing_mode='deep'):
+    import re
+    from .adapters import DouyinAdapter, XiaohongshuAdapter
+    is_xhs = re.search(r'https://(?:www\.xiaohongshu\.com|xiaohongshu\.com|xhslink\.com)/', share_text)
+    platform = 'xiaohongshu' if is_xhs else 'douyin'
+    adapter = XiaohongshuAdapter() if is_xhs else DouyinAdapter()
+    link = adapter.normalize_source_url(share_text)
+    existing = db.scalar(select(Work).where(Work.platform == platform, Work.platform_work_id == link['platform_work_id']))
     if existing:
         return {'work_id': existing.id, 'existing': True, 'processing_state': existing.processing_state}
-    creator = db.scalar(select(Creator).where(Creator.normalized_profile_url == 'capture:douyin'))
+    creator = db.scalar(select(Creator).where(Creator.normalized_profile_url == 'capture:' + platform))
     if not creator:
-        creator = Creator(platform='douyin', profile_url='', normalized_profile_url='capture:douyin',
-                          display_name='链接采集 · 抖音', source_mode='real', tracking_state='stopped',
+        creator = Creator(platform=platform, profile_url='', normalized_profile_url='capture:' + platform,
+                          display_name='链接采集 · ' + ('小红书' if is_xhs else '抖音'), source_mode='real', tracking_state='stopped',
                           access_state='single_capture', history_scan_state='not_applicable')
         db.add(creator)
         db.flush()
         creator.next_check_at = None
-    work = Work(creator_id=creator.id, platform='douyin', platform_work_id=link['platform_work_id'],
+    work = Work(creator_id=creator.id, platform=platform, platform_work_id=link['platform_work_id'],
                 original_url=link['original_url'], canonical_url=link['canonical_url'], title='等待获取作品内容',
-                content_type='video', source_mode='real', processing_state='pending_capture',
+                content_type='image' if is_xhs else 'video', source_mode='real', processing_state='pending_capture',
                 rights_statement='用户主动提交的公开作品链接；通过项目独立浏览器会话访问，受平台实际访问条件约束。')
     db.add(work)
     db.flush()
-    job = enqueue(db, 'capture:' + work.id, 'capture', creator.id, work.id, {'single_capture': True})
+    job = enqueue(db, 'capture:' + work.id, 'capture', creator.id, work.id, {'single_capture': True, 'processing_mode': processing_mode})
     db.commit()
     return {'work_id': work.id, 'job_id': job.id, 'existing': False, 'processing_state': work.processing_state}
 
@@ -129,6 +133,33 @@ def scan_creator(db, job):
     db.commit()
 
 
+def official_text(db, work):
+    from .douyin_cli import DouyinCLI
+    cached = db.scalar(select(WorkTextSource).where(WorkTextSource.work_id == work.id,
+        WorkTextSource.source == 'douyin_cli', WorkTextSource.error_code.is_(None)).order_by(WorkTextSource.fetched_at.desc()))
+    if cached:
+        return cached if cached.quality.get('usable') else None
+    recent_restriction = db.scalar(select(WorkTextSource.id).where(WorkTextSource.work_id == work.id,
+        WorkTextSource.error_code == 'CLI_TEXT_OWN_ONLY', WorkTextSource.fetched_at > now() - timedelta(minutes=15)))
+    if recent_restriction:
+        return None
+    try:
+        result = DouyinCLI().fetch_video_text(work.platform_work_id)
+        raw = result['text']
+        usable = len(raw.strip()) >= 40 and '\ufffd' not in raw
+        row = WorkTextSource(work_id=work.id, source='douyin_cli', raw_text=raw, log_id=result['log_id'],
+                            quality={'usable': usable, 'verified': False, 'timestamps_available': False,
+                                     'warnings': ['官方文本未经逐句核对；可能包含转写错误。'] + ([] if usable else ['文本过短或编码异常，回退媒体解析。'])})
+        db.add(row)
+        db.commit()
+        return row if usable else None
+    except ProcessingError as error:
+        db.add(WorkTextSource(work_id=work.id, source='douyin_cli', error_code=error.code,
+                             log_id=getattr(error, 'log_id', None), quality={'usable': False, 'verified': False, 'diagnostic': getattr(error, 'diagnostic', {})}))
+        db.commit()
+        return None
+
+
 def capture(db, job):
     work = db.get(Work, job.work_id)
     if work.processing_state == 'completed':
@@ -143,6 +174,27 @@ def capture(db, job):
     work.processing_state = 'capturing'
     work.version += 1
     db.commit()
+    text_source = None
+    if work.platform == 'douyin' and work.source_mode == 'real' and settings.douyin_cli_enabled:
+        text_source = official_text(db, work)
+        assert_owner(db, job)
+    mode = job.payload.get('processing_mode', 'deep')
+    work.media_context = {**(work.media_context or {}), 'processing_mode': mode}
+    if text_source and mode == 'text':
+        work.media_context = {**(work.media_context or {}), 'official_text_source_id': text_source.id,
+                              'processing_mode': mode, 'visual_analysis': 'not_requested'}
+        if not work.original_url:
+            work.original_url = 'https://www.douyin.com/video/' + work.platform_work_id
+        if work.title == '等待获取作品内容':
+            work.title = text_source.raw_text.splitlines()[0][:200]
+        work.processing_state = 'pending_analysis'
+        enqueue(db, f'analyze:{work.id}:initial', 'analyze', creator.id, work.id,
+                {'batch_id': job.payload['batch_id']} if job.payload.get('batch_id') else None)
+        job.state = 'completed'
+        db.commit()
+        return
+    if text_source:
+        work.media_context = {**(work.media_context or {}), 'official_text_source_id': text_source.id, 'processing_mode': mode}
     adapter = adapter_for(work.platform, work.source_mode)
     content = content_whitelist(adapter.fetch_work_detail(work.platform_work_id))
     assert_owner(db, job)
@@ -182,6 +234,8 @@ def validate_output(output, source):
         raise ProcessingError('AI_TRANSCRIPT_CHANGED', '知识提取不得改写原始语音转写。')
     images = {x['id'] for x in source.get('images', [])}
     evidence = {'body:0': source['body_text'], 'title:0': source['title']}
+    if source.get('official_text'):
+        evidence['official_text:0'] = source['official_text']
     for i, segment in enumerate(result.transcript_segments):
         if segment.end_ms < segment.start_ms:
             raise ProcessingError('AI_TIME_INVALID', '转写片段时间无效。')
@@ -224,13 +278,18 @@ def analyze(db, job):
     db.commit()
     context = dict(work.media_context or {})
     if work.temporary_video and 'audio_files' not in context:
-        context = prepare_video(db, work)
+        context = {**context, **(prepare_video(db, work, extract_audio=False) if context.get('official_text_source_id') else prepare_video(db, work))}
         work.media_context = dict(context)
         db.commit()
     assets = db.scalars(select(Asset).where(Asset.work_id == work.id, Asset.asset_type.in_(['image', 'keyframe'])).order_by(Asset.source_order)).all()
     context['images'] = [{'id': x.id, 'path': str(settings.data_dir / x.file_path),
                           'time_ms': next((i.get('time_ms', 0) for i in context.get('images', []) if i['id'] == x.id), 0)} for x in assets]
+    text_source = db.get(WorkTextSource, context.get('official_text_source_id')) if context.get('official_text_source_id') else None
+    if text_source and text_source.work_id != work.id:
+        raise ProcessingError('TEXT_SOURCE_INVALID', '文本来源与作品不匹配。', False)
     transcript = context.get('transcript_segments', [])
+    if text_source:
+        context.setdefault('transcript_segments', [])
     if 'transcript_segments' not in context:
         transcript = []
         audio_segment_ms = context.get('audio_segment_ms', 600000)
@@ -238,6 +297,8 @@ def analyze(db, job):
             if not Path(audio).exists():
                 raise ProcessingError('AUDIO_CACHE_MISSING', '音频缓存缺失，请检查临时媒体。')
             text = provider.transcribe_audio(audio, None).get('text', '')
+            db.add(WorkTextSource(work_id=work.id, source='local_asr' if provider.name == 'local' else 'provider_asr',
+                                  raw_text=text, quality={'verified': False, 'usable': bool(text.strip()), 'part': order}))
             transcript.append({'start_ms': order*audio_segment_ms, 'end_ms': min((order+1)*audio_segment_ms, work.duration_ms or (order+1)*audio_segment_ms),
                                'text_original': text, 'text_zh': text})
         context['transcript_segments'] = transcript
@@ -248,6 +309,8 @@ def analyze(db, job):
         work.media_context = dict(context)
         db.commit()
     source = {'id': work.id, 'platform': work.platform, 'content_type': work.content_type, 'original_url': work.original_url, 'title': work.title,
+              'official_text': text_source.raw_text if text_source else '',
+              'text_quality': text_source.quality if text_source else {},
               'body_text': work.body_text, 'hashtags': work.hashtags, 'images': [{k:v for k,v in x.items() if k != 'path'} for x in context['images']],
               'transcript_segments': transcript, 'transcript_text': '\n'.join(x['text_original'] for x in transcript),
               'ocr_segments': context.get('ocr_segments', []), 'visual_segments': context.get('visual_segments', []),
@@ -271,7 +334,7 @@ def analyze(db, job):
             db.add(row)
             db.flush()
             refs[f'{kind}:{order}'] = row.id
-    for kind, text in [('body', work.body_text), ('title', work.title)]:
+    for kind, text in [('body', work.body_text), ('title', work.title)] + ([('official_text', text_source.raw_text)] if text_source else []):
         row = Segment(work_id=work.id, analysis_id=run.id, segment_type=kind, raw_text=text, zh_text=text, sequence_no=0)
         db.add(row)
         db.flush()
@@ -315,6 +378,19 @@ def analyze(db, job):
             from .jobs import alert_once
             alert_once(db, 'reflection_setup_failure', '原知识已入库，深入学习排队未完成；请检查学习背景与本机配置。')
             db.commit()
+    if settings.hook_lab_enabled and settings.favorites_auto_hook_lab:
+        from .hook_lab import enqueue_for_favorite, favorites_auto_enabled
+        if favorites_auto_enabled():
+            try:
+                queued = enqueue_for_favorite(db, work)
+                if queued is not None:
+                    db.commit()
+            except Exception:
+                # Favorites breakdown is derived and must never undo the committed parse.
+                db.rollback()
+                from .jobs import alert_once
+                alert_once(db, 'hook_lab_setup_failure', '原解析已入库，收藏夹新作品的自动爆款拆解排队未完成。')
+                db.commit()
 
 
 def execute_job(db, job):
@@ -325,6 +401,9 @@ def execute_job(db, job):
     if job.job_type == 'night_batch':
         from .night_batch import select_videos
         select_videos(db, job)
+    elif job.job_type == 'sync_favorites':
+        from .favorites import sync_favorites
+        sync_favorites(db, job)
     elif job.job_type == 'scan':
         scan_creator(db, job)
     elif job.job_type == 'capture':
@@ -333,6 +412,9 @@ def execute_job(db, job):
         analyze(db, job)
     elif job.job_type == 'reflect':
         from .reflections import process
+        process(db, job)
+    elif job.job_type == 'hook_lab':
+        from .hook_lab import process
         process(db, job)
     elif job.job_type == 'cleanup':
         clean_video(db, db.get(Work, job.work_id))

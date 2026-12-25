@@ -1,0 +1,15 @@
+[Unit]
+Description=Creator Atlas learning receipts to a private Feishu chat
+After=network-online.target
+ConditionPathExists=/var/lib/creator-atlas-mobile/feishu-notification-recipient
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/creator-atlas-mobile/learning-notifications.py --send
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/creator-atlas-mobile /root/.openclaw/workspace/.creator-atlas
+TimeoutStartSec=45

@@ -1,0 +1,79 @@
+name: Build Metis Desktop
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'desktop-v*'
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            dist: dist:win
+          - os: macos-latest
+            dist: dist:mac
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install frontend dependencies and build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements.lock.txt pyinstaller==6.16.0
+      - name: Prepare FFmpeg (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\ffmpeg.zip"
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\ffmpeg" -Force
+          $bin = Get-ChildItem -Path "$env:RUNNER_TEMP\ffmpeg" -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          New-Item -ItemType Directory -Force -Path "ffmpeg\bin" | Out-Null
+          Copy-Item $bin.FullName "ffmpeg\bin\ffmpeg.exe"
+          Copy-Item (Join-Path $bin.DirectoryName "ffprobe.exe") "ffmpeg\bin\ffprobe.exe"
+      - name: Prepare FFmpeg (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p ffmpeg/bin
+          curl -L --fail -o "$RUNNER_TEMP/ffmpeg.zip" "https://evermeet.cx/ffmpeg/getrelease/zip"
+          unzip -o "$RUNNER_TEMP/ffmpeg.zip" -d ffmpeg/bin
+          curl -L --fail -o "$RUNNER_TEMP/ffprobe.zip" "https://evermeet.cx/ffmpeg/getrelease/ffprobe/zip"
+          unzip -o "$RUNNER_TEMP/ffprobe.zip" -d ffmpeg/bin
+          chmod +x ffmpeg/bin/ffmpeg ffmpeg/bin/ffprobe
+      - name: Stage Electron runtime files
+        env:
+          METIS_ACCOUNT_SERVER_URL: ${{ vars.METIS_ACCOUNT_SERVER_URL }}
+        run: python scripts/build-electron-runtime.py
+      - name: Build packaged backend with PyInstaller
+        run: |
+          pyinstaller --noconfirm --clean --distpath desktop/electron/runtime --workpath desktop/electron/build/pyinstaller desktop/electron/metis-backend.spec
+      - name: Install Electron dependencies
+        working-directory: desktop/electron
+        run: npm install --no-audit --no-fund
+      - name: Build desktop installer
+        working-directory: desktop/electron
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run ${{ matrix.dist }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Metis-${{ runner.os }}
+          path: |
+            dist/desktop-runtime/*.exe
+            dist/desktop-runtime/*.zip
+            dist/desktop-runtime/*.dmg

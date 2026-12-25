@@ -93,17 +93,21 @@ describe('知识阅读区与导航', () => {
     expect(reader.getByRole('link', { name: '作品与解析资料' })).toHaveAttribute('href', '/works?work=w1')
   })
 
-  it('保留全部八个导航入口，选择状态随路由变化', () => {
+  it('简化为五个一级入口，总览在首页，选择状态覆盖合并页面', () => {
     const navigate = vi.fn()
     render(<MemoryRouter initialEntries={['/accounts']}><WorkspaceNavigation onNavigate={navigate} /></MemoryRouter>)
     const navigation = within(screen.getByRole('navigation', { name: '主导航' }))
-    expect(navigation.getAllByRole('link')).toHaveLength(8)
-    expect(navigation.getByText('学习')).toBeInTheDocument()
-    expect(navigation.getByText('资料与知识')).toBeInTheDocument()
-    expect(navigation.getByRole('link', { name: '账号管理' })).toHaveAttribute('aria-current', 'page')
-    fireEvent.click(navigation.getByRole('link', { name: 'AI 知识中心' }))
+    expect(navigation.getAllByRole('link')).toHaveLength(5)
+    expect(navigation.getByText('工作台')).toBeInTheDocument()
+    expect(navigation.getByRole('link', { name: '总览' })).toHaveAttribute('href', '/')
+    expect(navigation.getByRole('link', { name: '学习' })).toHaveAttribute('href', '/learning')
+    expect(navigation.getByRole('link', { name: '资料库' })).toHaveAttribute('href', '/works')
+    expect(navigation.getByRole('link', { name: '资料库' })).toHaveAttribute('aria-current', 'page')
+    expect(navigation.getByRole('link', { name: '知识' })).toHaveAttribute('href', '/knowledge')
+    expect(navigation.getByRole('link', { name: '设置与系统' })).toHaveAttribute('href', '/settings')
+    fireEvent.click(navigation.getByRole('link', { name: '知识' }))
     expect(navigate).toHaveBeenCalledOnce()
-    expect(navigation.getByRole('link', { name: 'AI 知识中心' })).toHaveAttribute('aria-current', 'page')
+    expect(navigation.getByRole('link', { name: '知识' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('页面说明保留原文并默认折叠', () => {

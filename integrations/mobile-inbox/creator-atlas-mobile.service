@@ -1,0 +1,24 @@
+[Unit]
+Description=Creator Atlas mobile learning inbox
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/creator-atlas-mobile
+ExecStart=/usr/bin/python3 /opt/creator-atlas-mobile/server.py serve --auth-db /var/lib/creator-atlas-mobile/devices.db --queue-script /root/.openclaw/workspace/skills/creator-atlas-learning/scripts/queue.py --queue-db /root/.openclaw/workspace/.creator-atlas/inbox.db
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/creator-atlas-mobile /root/.openclaw/workspace/.creator-atlas
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX
+MemoryMax=96M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for new Creator Atlas learning receipts every two minutes
+
+[Timer]
+OnBootSec=90
+OnUnitInactiveSec=120
+AccuracySec=10
+
+[Install]
+WantedBy=timers.target

@@ -6,7 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 from sqlalchemy import select, create_engine, DateTime, text, func
 from sqlalchemy.engine import make_url
-from .config import settings, ROOT
+from .config import settings, ROOT, BUNDLE
 from .db import Base, Session, now
 from .models import Asset, Backup, Job, Work
 from .media import under
@@ -72,7 +72,7 @@ def create_backup():
                 output.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, output)
                 files[output.relative_to(directory).as_posix()] = checksum(output)
-            example = ROOT / '.env.example'
+            example = BUNDLE / '.env.example'
             learning_context = settings.data_dir / 'learning-context.json'
             if learning_context.is_file():
                 shutil.copy2(learning_context, directory / 'learning-context.json')
@@ -80,7 +80,7 @@ def create_backup():
             if example.exists():
                 shutil.copy2(example, directory / 'config-template.env')
                 files['config-template.env'] = checksum(directory / 'config-template.env')
-        manifest = {'schema_version': '0004', 'created_at': now().isoformat(), 'backup_id': backup_id,
+        manifest = {'schema_version': '0006', 'created_at': now().isoformat(), 'backup_id': backup_id,
                     'database_format': 'sqlalchemy-consistent-json-v1', 'files': files,
                     'excluded': sorted(EXCLUDED), 'temporary_media_excluded': True,
                     'pending_media_note': '未完成视频的临时原始文件不纳入长期备份；恢复后需重新提供缺失素材。'}
@@ -109,7 +109,7 @@ def restore_backup(directory: Path, destination_data: Path, destination_url: str
     directory = directory.resolve()
     manifest_path = directory / 'manifest.json'
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-    if manifest.get('schema_version') not in {'0002', '0003', '0004'}:
+    if manifest.get('schema_version') not in {'0002', '0003', '0004', '0005', '0006'}:
         raise ValueError('备份版本与当前迁移版本不一致，请使用对应版本源码恢复')
     if destination_data.resolve().is_relative_to(directory) or directory.is_relative_to(destination_data.resolve()):
         raise ValueError('恢复目标不能包含备份目录，也不能在备份目录中')
@@ -145,7 +145,7 @@ def restore_backup(directory: Path, destination_data: Path, destination_url: str
             if rows:
                 connection.execute(table.insert(), rows)
         connection.execute(text('CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL PRIMARY KEY)'))
-        connection.execute(text("INSERT INTO alembic_version VALUES ('0004')"))
+        connection.execute(text("INSERT INTO alembic_version VALUES ('0006')"))
         dimension = settings.ai_embedding_dimension
         if connection.dialect.name == 'postgresql':
             connection.execute(text(f'CREATE INDEX ix_embedding_hnsw_{dimension} ON knowledge_embeddings USING hnsw ((embedding::vector({dimension})) vector_cosine_ops) WHERE embedding_dimension = {dimension}'))

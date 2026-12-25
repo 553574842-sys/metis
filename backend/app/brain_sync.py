@@ -50,7 +50,11 @@ def document(item, work, creator, analysis):
         raise ProcessingError('BRAIN_DOCUMENT_TOO_LARGE', '单条知识超过 Personal Brain 导入上限，未截断原文。', False)
     digest = hashlib.sha256(text.encode('utf-8')).hexdigest()
     label = f'creator-atlas:{work.id}:{analysis.id}:{item.id}:{digest}'
-    return {'text': text, 'dataset': DATASET, 'source_name': label, 'chunk_size': 512}
+    return {'text': text, 'dataset': DATASET, 'source_name': label, 'chunk_size': 512,
+            'knowledge': {'knowledge_item_id': item.id, 'work_id': work.id, 'analysis_id': analysis.id,
+                          'title': item.title, 'body': item.content_zh, 'quote': item.content_original,
+                          'claim_kind': 'inference' if item.claim_kind == 'inference' else 'source_claim',
+                          'source_segment_ids': item.source_segment_ids}}
 
 
 def compatible_document(payload, previous):

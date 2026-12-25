@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#176d74"><title>学习收件箱</title><link rel="stylesheet" href="/learn/style.css"><script defer src="/learn/app.js"></script></head>
+<body><main>
+<header><p class="brand">神经元知识库</p><h1>学习收件箱</h1><p class="muted">把值得学的内容，交给后台。</p></header>
+<p id="notice" role="status" aria-live="polite" hidden></p>
+<section id="pairing"><h2>连接这台手机</h2><form id="pair-form"><label for="code">一次性配对码</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" required placeholder="8 位数字"><button type="submit">配对并进入</button></form><p class="muted">输入电脑上收到的配对码，有效期 30 分钟。</p></section>
+<div id="workspace" hidden>
+<form id="submit-form"><label for="share">抖音链接或分享文案</label><textarea id="share" name="share" rows="4" maxlength="8000" required placeholder="粘贴一条视频或图文的分享链接"></textarea><button type="submit">加入学习队列</button></form>
+<section class="recent"><div class="section-head"><h2>学习回执</h2><button id="refresh" class="secondary" type="button">刷新</button></div>
+<p id="worker" class="muted"></p><div id="collections" aria-label="抖音收藏夹同步"></div>
+<label for="view">查看记录</label><select id="view"><option value="recent">全部</option><option value="pending">待处理</option><option value="learned">已学完</option><option value="attention">有异常</option></select>
+<div id="items"></div><nav id="pagination" class="section-head" aria-label="学习记录分页" hidden><button id="previous" class="secondary" type="button">上一页</button><span id="position" class="muted"></span><button id="next" class="secondary" type="button">下一页</button></nav></section>
+<details id="shortcut"><summary>配置 iPhone「学习这个视频」快捷指令</summary>
+<p>首次配置一次，以后在抖音复制链接，运行快捷指令即可发送。</p>
+<ol><li>打开 iPhone「快捷指令」，点右上角「＋」，命名为「学习这个视频」。</li><li>添加「获取剪贴板」。</li><li>添加「获取 URL 内容」，填入下面的提交地址。展开选项，方法选 <b>POST</b>；请求体选 <b>JSON</b>，添加文本字段 <b>share_text</b>，值选上一步的「剪贴板」变量。</li><li>在「头部」添加 <b>Authorization</b>，值粘贴下面的授权值；另加 <b>Content-Type</b>，值填 <b>application/json</b>。</li><li>添加「获取词典值」，键填 <b>message</b>；再添加「显示通知」，内容选上一步的词典值。</li></ol>
+<label for="endpoint">提交地址</label><input id="endpoint" readonly><button class="secondary" id="copy-url" type="button">复制提交地址</button>
+<details><summary>显示本机专用授权值</summary><p class="muted">只用于提交作品和查看学习结果，勿公开分享。授权有效期 90 天。</p><input id="authorization" readonly aria-label="本机授权值"><button class="secondary" id="copy-auth" type="button">复制授权值</button></details>
+<p class="muted">首次运行时允许读取剪贴板及连接此服务器。收到成功通知后，链接才算已保存。</p>
+</details>
+<footer><p class="muted">电脑离线时，链接保存在云端等待。采集、转写与知识生成由电脑后台继续完成。</p><button id="disconnect" type="button" class="secondary">退出这台手机</button></footer>
+</div></main></body></html>

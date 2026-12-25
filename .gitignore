@@ -14,3 +14,19 @@ __pycache__/
 test-results/
 playwright-report/
 *.db
+frontend/tsconfig.tsbuildinfo
+
+# Electron desktop build artifacts
+desktop/electron/node_modules/
+desktop/electron/runtime/
+desktop/electron/build/
+desktop/electron/account.json
+dist/desktop-runtime/
+
+# Local packaging, generated data and design reference material
+desktop/packages/
+desktop/build/
+dist/*.zip
+dist/*.exe
+outputs/
+docs/ref-ui/

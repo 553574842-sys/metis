@@ -1,0 +1,25 @@
+[Unit]
+Description=Creator Atlas pinned Douyin learning folder sync
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 /opt/creator-atlas-collections/collection-worker.py --config /var/lib/creator-atlas-mobile/collection-config.json
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/creator-atlas-mobile /root/.openclaw/workspace/.creator-atlas
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+MemoryHigh=384M
+MemoryMax=512M
+MemorySwapMax=768M
+CPUQuota=100%
+Nice=10
+OOMScoreAdjust=500
+TasksMax=192
+TimeoutStartSec=100
+KillMode=control-group

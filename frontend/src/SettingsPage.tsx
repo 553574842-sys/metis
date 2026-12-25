@@ -1,0 +1,299 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { Check, KeyRound, LogOut, PlugZap, RefreshCw, Save, SlidersHorizontal, Smartphone, UserRound } from 'lucide-react'
+import { dateTime, post } from './api'
+import { useData } from './hooks'
+import { Badge, ErrorBox, PageTitle, Skeleton } from './components'
+import { PlatformIcon } from './visual'
+import { SectionTabs } from './SectionTabs'
+
+type AiSettings = {
+  provider: string
+  base_url: string
+  text_model: string
+  vision_model: string
+  asr_model: string
+  embedding_model: string
+  embedding_base_url: string
+  embedding_provider: string
+  embedding_dimension: number
+  cloud_calls_enabled: boolean
+  api_key_set: boolean
+  api_key_masked: string
+  embedding_api_key_set: boolean
+  embedding_api_key_masked: string
+  configured: boolean
+}
+
+type PlatformSettings = {
+  requests_enabled: boolean
+  douyin: { enabled: boolean; mode: string; channel: string; node_path: string }
+  xiaohongshu: { enabled: boolean; mode: string; channel: string; node_path: string }
+}
+
+type PlatformStatus = {
+  platform: string
+  session_exists: boolean
+  session_saved_at: string | null
+  login_running: boolean
+  node_available: boolean
+  script_available: boolean
+}
+
+type Profile = { name: string; source_mode: string; local_passwordless: boolean; account?: { email: string; name: string } | null }
+
+type Preset = {
+  key: string
+  label: string
+  provider: string
+  base_url: string
+  text_model?: string
+  vision_model?: string
+  asr_model?: string
+  embedding_model?: string
+  embedding_base_url?: string
+  embedding_provider?: string
+}
+
+const presets: Preset[] = [
+  { key: 'mock', label: 'Mock 演示模式（不调用 AI）', provider: 'mock', base_url: '' },
+  { key: 'deepseek', label: 'DeepSeek', provider: 'compatible', base_url: 'https://api.deepseek.com/v1', text_model: 'deepseek-chat' },
+  { key: 'ark', label: '火山方舟（豆包）', provider: 'compatible', base_url: 'https://ark.cn-beijing.volces.com/api/v3' },
+  { key: 'dashscope', label: '阿里云百炼（通义）', provider: 'compatible', base_url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', text_model: 'qwen-plus', vision_model: 'qwen-vl-plus', embedding_model: 'text-embedding-v3' },
+  { key: 'openai', label: 'OpenAI', provider: 'compatible', base_url: 'https://api.openai.com/v1', text_model: 'gpt-4o-mini', vision_model: 'gpt-4o', asr_model: 'whisper-1', embedding_model: 'text-embedding-3-small' },
+  { key: 'minimax', label: 'MiniMax', provider: 'minimax', base_url: 'https://api.minimaxi.com/v1', text_model: 'MiniMax-M3', vision_model: 'MiniMax-M3', asr_model: 'asr-1.0', embedding_model: 'embo-01', embedding_base_url: 'https://api.minimaxi.com/v1' },
+  { key: 'local', label: '本机 Ollama（进阶）', provider: 'local', base_url: 'http://127.0.0.1:11434', embedding_provider: 'local' },
+  { key: 'custom', label: '自定义（OpenAI 兼容）', provider: 'compatible', base_url: '' },
+]
+
+function presetFor(settings: AiSettings): string {
+  const found = presets.find(item => item.provider === settings.provider && (item.provider === 'compatible' || item.provider === 'mock' || item.provider === 'local' ? item.base_url === settings.base_url || !item.base_url : true))
+  if (found) return found.key
+  if (settings.provider === 'openai') return 'custom'
+  return 'custom'
+}
+
+type FormState = {
+  preset: string
+  provider: string
+  base_url: string
+  api_key: string
+  text_model: string
+  vision_model: string
+  asr_model: string
+  embedding_model: string
+  embedding_base_url: string
+  embedding_api_key: string
+  embedding_provider: string
+  embedding_dimension: number
+  cloud_calls_enabled: boolean
+  clear_api_key: boolean
+  clear_embedding_api_key: boolean
+  api_key_set: boolean
+  api_key_masked: string
+  embedding_api_key_set: boolean
+  embedding_api_key_masked: string
+  configured: boolean
+}
+
+function formFrom(settings: AiSettings): FormState {
+  return {
+    preset: presetFor(settings), provider: settings.provider, base_url: settings.base_url,
+    api_key: '', text_model: settings.text_model, vision_model: settings.vision_model, asr_model: settings.asr_model,
+    embedding_model: settings.embedding_model, embedding_base_url: settings.embedding_base_url, embedding_api_key: '',
+    embedding_provider: settings.embedding_provider, embedding_dimension: settings.embedding_dimension,
+    cloud_calls_enabled: settings.cloud_calls_enabled, clear_api_key: false, clear_embedding_api_key: false,
+    api_key_set: settings.api_key_set, api_key_masked: settings.api_key_masked,
+    embedding_api_key_set: settings.embedding_api_key_set, embedding_api_key_masked: settings.embedding_api_key_masked,
+    configured: settings.configured,
+  }
+}
+
+function payloadFrom(form: FormState) {
+  return {
+    provider: form.provider, base_url: form.base_url, api_key: form.api_key,
+    text_model: form.text_model, vision_model: form.vision_model, asr_model: form.asr_model,
+    embedding_model: form.embedding_model, embedding_base_url: form.embedding_base_url,
+    embedding_api_key: form.embedding_api_key, embedding_provider: form.embedding_provider,
+    embedding_dimension: form.embedding_dimension, cloud_calls_enabled: form.cloud_calls_enabled,
+    clear_api_key: form.clear_api_key, clear_embedding_api_key: form.clear_embedding_api_key,
+  }
+}
+
+const platformLabels: Record<string, string> = { douyin: '抖音', xiaohongshu: '小红书' }
+
+export function SettingsPage() {
+  const [tab, setTab] = useState<'ai' | 'platforms' | 'account'>('ai')
+  return <div className="works-page settings-page visual-page">
+    <PageTitle title="偏好设置" description="配置 AI 模型、抖音 / 小红书登录状态和 Metis 账号。设置只保存在本机。" />
+    <SectionTabs label="设置与系统视图" items={[{ to: '/settings', label: '基础设置', active: true }, { to: '/system', label: '运行与系统', active: false }]} />
+    <div className="tabs primary-tabs visual-tabs" role="tablist" aria-label="设置分类">
+      {([['ai', 'AI 模型', SlidersHorizontal], ['platforms', '平台登录', Smartphone], ['account', '账号', UserRound]] as const).map(([key, label, Icon]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'selected' : ''} onClick={() => setTab(key)}><Icon size={16} />{label}</button>)}
+    </div>
+    {tab === 'ai' && <AiSettingsPanel />}
+    {tab === 'platforms' && <PlatformSettingsPanel />}
+    {tab === 'account' && <AccountPanel />}
+  </div>
+}
+
+function AiSettingsPanel() {
+  const { data, error, reload } = useData<AiSettings>('/settings/ai', 0, true, false)
+  const [form, setForm] = useState<FormState | null>(null)
+  const [busy, setBusy] = useState(''), [message, setMessage] = useState(''), [fail, setFail] = useState(''), [test, setTest] = useState<{ ok: boolean; message: string; latency_ms: number } | null>(null)
+  useEffect(() => { if (data) setForm(formFrom(data)) }, [data])
+  if (!form) return <><ErrorBox error={error} />{!data ? <Skeleton /> : null}</>
+  const current = form
+  const update = (values: Partial<FormState>) => setForm(previous => previous ? { ...previous, ...values } : previous)
+  function choosePreset(key: string) {
+    const preset = presets.find(item => item.key === key)
+    if (!preset) return
+    setTest(null); setMessage(''); setFail('')
+    update({
+      preset: key, provider: preset.provider, base_url: preset.base_url,
+      text_model: preset.text_model ?? '', vision_model: preset.vision_model ?? '', asr_model: preset.asr_model ?? '',
+      embedding_model: preset.embedding_model ?? '', embedding_base_url: preset.embedding_base_url ?? '',
+      embedding_provider: preset.embedding_provider ?? 'api', api_key: '', embedding_api_key: '',
+      clear_api_key: preset.provider !== 'mock' && Boolean(current.api_key_set),
+      clear_embedding_api_key: false, api_key_set: false, api_key_masked: '',
+      embedding_api_key_set: false, embedding_api_key_masked: '',
+      cloud_calls_enabled: preset.provider !== 'mock',
+    })
+  }
+  async function save(event: FormEvent) {
+    event.preventDefault(); setBusy('save'); setMessage(''); setFail(''); setTest(null)
+    try { await post('/settings/ai', payloadFrom(current)); setMessage('AI 设置已保存，新的解析任务会使用新配置。'); reload() }
+    catch (e) { setFail((e as Error).message) }
+    finally { setBusy('') }
+  }
+  async function runTest() {
+    setBusy('test'); setMessage(''); setFail(''); setTest(null)
+    try { setTest(await post<{ ok: boolean; message: string; latency_ms: number }>('/settings/ai/test', payloadFrom(current))) }
+    catch (e) { setFail((e as Error).message) }
+    finally { setBusy('') }
+  }
+  const keyPlaceholder = form.api_key_set && !form.clear_api_key ? `已保存 ${form.api_key_masked}，留空保持不变` : '请输入 API Key'
+  const embedKeyPlaceholder = form.embedding_api_key_set && !form.clear_embedding_api_key ? `已保存 ${form.embedding_api_key_masked}，留空保持不变` : '默认使用上方 API Key'
+  return <>
+    <ErrorBox error={error || fail} />
+    {message && <div className="success-message" role="status"><Check size={16} />{message}</div>}
+    <form className="panel settings-form visual-settings-panel" onSubmit={save}>
+      <div className="section-header">
+        <div className="panel-heading-with-icon"><span className="panel-icon-tile"><SlidersHorizontal size={18} /></span><h2>AI 模型配置</h2></div>
+        <Badge tone={form.configured ? 'success' : 'subtle'}>{form.configured ? '已配置' : '未配置'}</Badge>
+      </div>
+      <div className="settings-form-body">
+        <label>服务商<select aria-label="服务商" value={form.preset} onChange={e => choosePreset(e.target.value)}>{presets.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
+        {form.provider !== 'mock' && <>
+          <div className="form-grid">
+            <label>API 地址<input aria-label="API 地址" type="url" value={form.base_url} onChange={e => update({ base_url: e.target.value })} placeholder="https://…/v1" required /></label>
+            <label>API Key<input aria-label="API Key" type="password" autoComplete="off" value={form.api_key} onChange={e => update({ api_key: e.target.value, clear_api_key: false })} placeholder={keyPlaceholder} /></label>
+          </div>
+          <div className="form-grid">
+            <label>文本模型（必填）<input aria-label="文本模型" value={form.text_model} onChange={e => update({ text_model: e.target.value })} placeholder="例如 deepseek-chat / qwen-plus / 方舟 Endpoint ID" /></label>
+            <label>视觉模型（图片 / 视频画面）<input aria-label="视觉模型" value={form.vision_model} onChange={e => update({ vision_model: e.target.value })} placeholder="可选，如 qwen-vl-plus" /></label>
+          </div>
+          <div className="form-grid">
+            <label>语音转写模型<input aria-label="语音转写模型" value={form.asr_model} onChange={e => update({ asr_model: e.target.value })} placeholder="可选，如 whisper-1" /></label>
+            <label>向量模型<input aria-label="向量模型" value={form.embedding_model} onChange={e => update({ embedding_model: e.target.value })} placeholder="可选，留空则用本地哈希向量" /></label>
+          </div>
+          <details className="settings-advanced">
+            <summary>高级设置（向量服务、云端调用）</summary>
+            <div className="form-grid">
+              <label>向量服务地址（可选）<input aria-label="向量服务地址" type="url" value={form.embedding_base_url} onChange={e => update({ embedding_base_url: e.target.value })} placeholder="留空使用上方 API 地址" /></label>
+              <label>向量服务 Key（可选）<input aria-label="向量服务 Key" type="password" autoComplete="off" value={form.embedding_api_key} onChange={e => update({ embedding_api_key: e.target.value, clear_embedding_api_key: false })} placeholder={embedKeyPlaceholder} /></label>
+            </div>
+            <div className="form-grid">
+              <label>向量来源<select aria-label="向量来源" value={form.embedding_provider} onChange={e => update({ embedding_provider: e.target.value })}><option value="api">API（兼容 Embedding 接口）</option><option value="local">本机模型（fastembed）</option></select></label>
+              <label>向量维度<input aria-label="向量维度" type="number" min={1} max={2000} value={form.embedding_dimension} onChange={e => update({ embedding_dimension: Number(e.target.value) || 96 })} /></label>
+            </div>
+            <label className="settings-check"><input type="checkbox" checked={form.cloud_calls_enabled} onChange={e => update({ cloud_calls_enabled: e.target.checked })} />启用云端 AI 调用（会产生服务商费用）</label>
+          </details>
+          {form.preset === 'minimax' && <p className="muted text-sm">MiniMax 需要文本、视觉、语音和向量模型都填写完整；向量服务请填写独立的 Embedding 地址与 Key（如与上方相同可直接填写同一地址和 Key）。</p>}
+          {form.preset === 'ark' && <p className="muted text-sm">火山方舟的模型名请填写控制台里创建的推理接入点 ID（如 ep-…）或支持的模型 ID。</p>}
+        </>}
+        {form.provider === 'mock' && <p className="muted text-sm">Mock 模式不调用任何外部 AI，只用于本地演示。</p>}
+        <div className="actions settings-actions">
+          <button type="button" className="button" disabled={Boolean(busy)} onClick={() => void runTest()}><PlugZap size={15} />{busy === 'test' ? '测试中…' : '测试连接'}</button>
+          <button className="button primary" disabled={Boolean(busy)}><Save size={15} />{busy === 'save' ? '保存中…' : '保存设置'}</button>
+        </div>
+        {test && <p className={test.ok ? 'success-message' : 'error'} role="status">{test.message}{test.ok && test.latency_ms ? `（${test.latency_ms} ms）` : ''}</p>}
+      </div>
+    </form>
+  </>
+}
+
+function PlatformSettingsPanel() {
+  const settings = useData<PlatformSettings>('/settings/platforms', 0, true, false)
+  const status = useData<{ items: PlatformStatus[] }>('/platforms/status', 3000)
+  const [busy, setBusy] = useState(''), [message, setMessage] = useState(''), [fail, setFail] = useState('')
+  const platforms = ['douyin', 'xiaohongshu'] as const
+  async function update(platform: string, values: Record<string, unknown>) {
+    setBusy(platform); setFail('')
+    try { await post('/settings/platforms', { platform, ...values }); settings.reload() }
+    catch (e) { setFail((e as Error).message) }
+    finally { setBusy('') }
+  }
+  async function login(platform: string, channel: string) {
+    setBusy(platform); setFail(''); setMessage('')
+    try {
+      const result = await post<{ started: boolean; message: string }>(`/platforms/${platform}/login`, { channel })
+      setMessage(result.message); status.reload(); settings.reload()
+    } catch (e) { setFail((e as Error).message) }
+    finally { setBusy('') }
+  }
+  return <>
+    <ErrorBox error={settings.error || status.error || fail} />
+    {message && <div className="success-message" role="status"><Check size={16} />{message}</div>}
+    {!settings.data ? <Skeleton /> : <div className="platform-grid">
+      {platforms.map(platform => {
+        const config = settings.data![platform]
+        const state = status.data?.items.find(item => item.platform === platform)
+        const logged = Boolean(state?.session_exists)
+        return <section className="panel platform-card" key={platform} aria-label={`${platformLabels[platform]}登录`}>
+          <div className="section-header">
+            <div className="platform-card-title"><span className="platform-card-icon"><PlatformIcon platform={platform} size={22} /></span><h2>{platformLabels[platform]}</h2></div>
+            <Badge tone={logged ? 'success' : state?.login_running ? 'warning' : 'subtle'}>{logged ? '已登录' : state?.login_running ? '等待登录' : '未登录'}</Badge>
+          </div>
+          <div className="platform-card-body">
+            {logged && state?.session_saved_at && <p className="muted text-sm">登录状态已保存于 {dateTime(state.session_saved_at)}</p>}
+            {!state?.node_available && <p className="notice">未找到 Node.js，登录功能暂不可用。请安装 Node.js 或配置路径。</p>}
+            <div className="platform-card-row">
+              <label>浏览器<select aria-label={`${platformLabels[platform]}浏览器`} value={config.channel} disabled={busy === platform} onChange={e => void update(platform, { channel: e.target.value, enabled: config.enabled })}><option value="msedge">Microsoft Edge</option><option value="chrome">Google Chrome</option><option value="chromium">内置 Chromium</option></select></label>
+              <span className="sync-auto"><span>启用采集</span><button type="button" className="switch" aria-label={config.enabled ? `关闭${platformLabels[platform]}采集` : `开启${platformLabels[platform]}采集`} aria-pressed={config.enabled} disabled={busy === platform} onClick={() => void update(platform, { enabled: !config.enabled, channel: config.channel })}><span className="switch-thumb" /></button></span>
+            </div>
+            <div className="actions">
+              <button className="button primary" disabled={busy === platform || !state?.node_available} onClick={() => void login(platform, config.channel)}><KeyRound size={15} />{busy === platform ? '正在打开…' : logged ? '重新登录' : `登录${platformLabels[platform]}`}</button>
+              <button className="button" onClick={() => status.reload()}><RefreshCw size={15} />刷新状态</button>
+            </div>
+          </div>
+        </section>
+      })}
+    </div>}
+  </>
+}
+
+function AccountPanel() {
+  const { data, error, reload } = useData<Profile>('/auth/me', 0, true, false)
+  const [busy, setBusy] = useState(false), [fail, setFail] = useState('')
+  async function logout() {
+    setBusy(true); setFail('')
+    try { await post('/account/logout'); window.location.assign('/') }
+    catch (e) { setFail((e as Error).message) }
+    finally { setBusy(false) }
+  }
+  return <>
+    <ErrorBox error={error || fail} />
+    {!data ? <Skeleton /> : <section className="panel settings-form visual-settings-panel">
+      <div className="section-header"><div className="panel-heading-with-icon"><span className="panel-icon-tile"><UserRound size={18} /></span><h2>Metis 账号</h2></div></div>
+      <div className="settings-form-body">
+        {data.account ? <>
+          <div className="account-details"><div><span>邮箱</span><b>{data.account.email}</b></div><div><span>显示名称</span><b>{data.account.name}</b></div></div>
+          <div className="actions"><button className="button" disabled={busy} onClick={() => void logout()}><LogOut size={15} />{busy ? '正在退出…' : '退出账号'}</button></div>
+        </> : <>
+          <p className="muted">当前使用本机模式，未登录云端账号。管理员可在 .env 中设置 <code>ACCOUNT_SERVER_URL</code> 与 <code>ACCOUNT_REQUIRED=true</code> 启用多人注册登录。</p>
+          <div className="actions"><button className="button" onClick={reload}><RefreshCw size={15} />刷新</button></div>
+        </>}
+      </div>
+    </section>}
+  </>
+}

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ArrowUpRight, FileSearch, X, AlertCircle, Info } from 'lucide-react'
-import { platformName, sourceName, stateName } from './api'
+import { sourceName, stateName } from './api'
 import type { Evidence } from './api'
+import { Avatar, PlatformIcon } from './visual'
 
 export function Badge({ children, tone = '' }: { children: ReactNode; tone?: string }) { return <span className={`badge ${tone}`}>{children}</span> }
 export function Status({ value }: { value: string }) { return <Badge tone={['completed', 'healthy'].includes(value) ? 'success' : ['failed_retryable', 'exhausted', 'unavailable', 'blocked'].includes(value) ? 'warning' : ''}>{stateName[value] ?? value}</Badge> }
@@ -13,7 +14,7 @@ export function SourceLink({ url, mode }: { url: string; mode?: string }) {
 }
 export function Empty({ title, children }: { title: string; children?: ReactNode }) { return <div className="empty"><FileSearch size={32} strokeWidth={1.4} /><h3>{title}</h3><div className="muted">{children}</div></div> }
 export function ErrorBox({ error }: { error: string }) { return error ? <div className="error" role="alert"><AlertCircle size={17} />{error}</div> : null }
-export function Skeleton() { return <div className="skeleton" role="status" aria-label="正在加载"><span /><span /><span /></div> }
+export function Skeleton() { return <div className="skeleton" role="status" aria-label="正在加载"><span /><span /><span /><span /></div> }
 export function PageTitle({ title, description, action }: { title: string; description: string; action?: ReactNode }) {
   return <div className="page-title"><div className="page-title-copy"><h1>{title}</h1>
     <details className="page-help"><summary aria-label={`${title}说明`}><Info size={17} /></summary><p>{description}</p></details>
@@ -28,7 +29,7 @@ export function EvidenceCard({ evidence }: { evidence: Evidence }) {
   const [expanded, setExpanded] = useState(false)
   const imageUrl = evidence.image_asset_id ? '/api/v1/assets/' + encodeURIComponent(evidence.image_asset_id) : ''
   return <article className="evidence-card">
-    <div className="meta"><span className={`platform-dot ${evidence.platform}`} />{platformName(evidence.platform)}<span>·</span>{evidence.creator}<Source value={evidence.source_mode} /></div>
+    <div className="meta"><PlatformIcon platform={evidence.platform} size={17} /><span className="evidence-creator"><span aria-hidden="true"><Avatar name={evidence.creator} size={18} /></span>{evidence.creator}</span><Source value={evidence.source_mode} /></div>
     <h3>{evidence.title}</h3>
     {Boolean(evidence.tags?.length) && <div className="knowledge-tags" aria-label="自动主题标签">{evidence.tags!.map(tag => <Badge key={tag.id} tone="subtle">{tag.label}</Badge>)}</div>}
     {imageUrl && <a className="evidence-image" href={imageUrl} target="_blank" rel="noopener noreferrer" aria-label="打开命中的原图">

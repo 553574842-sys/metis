@@ -33,7 +33,7 @@ export function BrainSyncPanel() {
         {data && <a className="button" href={data.panel_url} target="_blank" rel="noopener noreferrer">打开神经元脑图<ArrowUpRight size={15} /></a>}
       </div>
     </div>
-    <div className="brain-sync-body"><p className="muted">同步已完成的非演示知识，保留原文、出处和解析版本；由 Personal Brain 建立自己的检索索引。</p>
+    <div className="brain-sync-body">
     {data && <div className="meta"><span>{data.eligible_knowledge_count} 条知识可同步</span>
       <span>已确认 {data.jobs.reduce((sum, job) => sum + job.synced_documents, 0)} 份来源快照</span>
       {data.jobs[0] && <Badge tone={data.jobs[0].state === 'completed' ? 'success' : ''}>{stateName[data.jobs[0].state] ?? data.jobs[0].state}</Badge>}

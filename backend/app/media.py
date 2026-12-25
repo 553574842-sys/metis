@@ -74,7 +74,7 @@ def demo_media(db, work):
             add_asset(db, work, path, 'image', order)
 
 
-def prepare_video(db, work):
+def prepare_video(db, work, extract_audio=True):
     check_space()
     path = under(settings.data_dir / 'temporary_video' / work.id, settings.data_dir / work.temporary_video)
     try:
@@ -91,7 +91,7 @@ def prepare_video(db, work):
     audio_dir.mkdir(parents=True, exist_ok=True)
     audio_files = []
     audio_segment_seconds = 480 if settings.ai_provider == 'minimax' and work.source_mode != 'mock' else 600
-    if any(stream['codec_type'] == 'audio' for stream in metadata['streams']):
+    if extract_audio and any(stream['codec_type'] == 'audio' for stream in metadata['streams']):
         ffmpeg(['-i', str(path), '-vn', '-ac', '1', '-ar', '16000', '-f', 'segment', '-segment_time', str(audio_segment_seconds), str(audio_dir / 'part-%03d.wav')])
         audio_files = [str(x) for x in sorted(audio_dir.glob('part-*.wav'))]
     frame_dir = settings.data_dir / 'keyframes' / work.id

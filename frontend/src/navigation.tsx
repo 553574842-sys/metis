@@ -23,6 +23,6 @@ export function WorkspaceBack() {
   const location = useLocation(), navigate = useNavigate()
   const index = window.history.state?.idx
   const available = typeof index === 'number' ? index > 0 : location.key !== 'default'
-  return <div className="workspace-history"><button className="text-button" disabled={!available}
-    onClick={() => navigate(-1)}><ArrowLeft size={15} />返回上一步</button></div>
+  return <div className={`workspace-history${available ? '' : ' is-disabled'}`}><button type="button" className="icon-button visual-icon-button" aria-label="返回上一步" title="返回上一步" disabled={!available}
+    onClick={() => navigate(-1)}><ArrowLeft size={17} /></button></div>
 }

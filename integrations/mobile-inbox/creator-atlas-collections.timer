@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the pinned Douyin learning folder every two minutes
+
+[Timer]
+OnBootSec=90
+OnUnitInactiveSec=120
+AccuracySec=10
+Unit=creator-atlas-collections.service
+
+[Install]
+WantedBy=timers.target

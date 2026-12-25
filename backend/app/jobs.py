@@ -39,7 +39,7 @@ def failure(db, job, error):
     if error.code == 'LEASE_LOST':
         return
     job.last_error_code, job.last_error_message = error.code, error.message
-    if job.job_type == 'reflect' and getattr(error, 'diagnostic', None):
+    if job.job_type in {'reflect', 'hook_lab'} and getattr(error, 'diagnostic', None):
         job.payload = {**job.payload, 'diagnostic': error.diagnostic}
     job.updated_at = now()
     job.lease_expires_at = None
@@ -60,7 +60,8 @@ def failure(db, job, error):
         # One exhausted provider must not receive a separate probe for every work.
         retry_at = now() + timedelta(seconds=max(1800, error.retry_after))
         db.execute(update(Job).where(or_(Job.job_type.in_(['analyze', 'report']),
-            (Job.job_type == 'reflect') & Job.payload['uses_paid_ai'].as_boolean().is_(True)),
+            (Job.job_type == 'reflect') & Job.payload['uses_paid_ai'].as_boolean().is_(True),
+            (Job.job_type == 'hook_lab') & Job.payload['uses_paid_ai'].as_boolean().is_(True)),
             Job.state.in_(['queued', 'waiting']),
             or_(Job.work_id.is_(None), Job.work_id.in_(select(Work.id).where(Work.source_mode != 'mock'))),
             or_(Job.next_retry_at.is_(None), Job.next_retry_at < retry_at)).values(
@@ -69,7 +70,7 @@ def failure(db, job, error):
     if job.payload.get('batch_id'):
         from .night_batch import on_failure
         on_failure(db, job, error)
-    if job.work_id and job.job_type not in {'brain_sync', 'reflect'}:
+    if job.work_id and job.job_type not in {'brain_sync', 'reflect', 'hook_lab'}:
         work = db.get(Work, job.work_id)
         if job.job_type != 'cleanup' and work.processing_state != 'completed':
             work.processing_state = 'failed_retryable'
@@ -144,7 +145,7 @@ def recover(db):
         job.state, job.lease_token = 'queued', None
         job.next_retry_at = now()
         job.updated_at = now()
-        if job.work_id and job.job_type not in {'brain_sync', 'reflect'}:
+        if job.work_id and job.job_type not in {'brain_sync', 'reflect', 'hook_lab'}:
             work = db.get(Work, job.work_id)
             if work.processing_state in {'capturing', 'analyzing'}:
                 work.processing_state = 'pending_analysis' if job.job_type == 'analyze' else 'pending_capture'
