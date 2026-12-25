@@ -6,6 +6,8 @@ import { useData } from './hooks'
 import { Badge, ErrorBox, PageTitle, Skeleton } from './components'
 import { PlatformIcon } from './visual'
 import { SectionTabs } from './SectionTabs'
+import { DouyinAuthDialog, douyinCliStatusLabel } from './PlatformAuth'
+import type { DouyinCliState } from './PlatformAuth'
 
 type AiSettings = {
   provider: string
@@ -125,9 +127,9 @@ const platformLabels: Record<string, string> = { douyin: '抖音', xiaohongshu: 
 export function SettingsPage() {
   const [tab, setTab] = useState<'ai' | 'platforms' | 'account'>('ai')
   return <div className="works-page settings-page visual-page">
-    <PageTitle title="偏好设置" description="配置 AI 模型、抖音 / 小红书登录状态和 Metis 账号。设置只保存在本机。" />
+    <PageTitle title="偏好设置" />
     <SectionTabs label="设置与系统视图" items={[{ to: '/settings', label: '基础设置', active: true }, { to: '/system', label: '运行与系统', active: false }]} />
-    <div className="tabs primary-tabs visual-tabs" role="tablist" aria-label="设置分类">
+    <div className="tabs primary-tabs visual-tabs page-tabs" role="tablist" aria-label="设置分类">
       {([['ai', 'AI 模型', SlidersHorizontal], ['platforms', '平台登录', Smartphone], ['account', '账号', UserRound]] as const).map(([key, label, Icon]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'selected' : ''} onClick={() => setTab(key)}><Icon size={16} />{label}</button>)}
     </div>
     {tab === 'ai' && <AiSettingsPanel />}
@@ -208,10 +210,7 @@ function AiSettingsPanel() {
             </div>
             <label className="settings-check"><input type="checkbox" checked={form.cloud_calls_enabled} onChange={e => update({ cloud_calls_enabled: e.target.checked })} />启用云端 AI 调用（会产生服务商费用）</label>
           </details>
-          {form.preset === 'minimax' && <p className="muted text-sm">MiniMax 需要文本、视觉、语音和向量模型都填写完整；向量服务请填写独立的 Embedding 地址与 Key（如与上方相同可直接填写同一地址和 Key）。</p>}
-          {form.preset === 'ark' && <p className="muted text-sm">火山方舟的模型名请填写控制台里创建的推理接入点 ID（如 ep-…）或支持的模型 ID。</p>}
         </>}
-        {form.provider === 'mock' && <p className="muted text-sm">Mock 模式不调用任何外部 AI，只用于本地演示。</p>}
         <div className="actions settings-actions">
           <button type="button" className="button" disabled={Boolean(busy)} onClick={() => void runTest()}><PlugZap size={15} />{busy === 'test' ? '测试中…' : '测试连接'}</button>
           <button className="button primary" disabled={Boolean(busy)}><Save size={15} />{busy === 'save' ? '保存中…' : '保存设置'}</button>
@@ -225,7 +224,9 @@ function AiSettingsPanel() {
 function PlatformSettingsPanel() {
   const settings = useData<PlatformSettings>('/settings/platforms', 0, true, false)
   const status = useData<{ items: PlatformStatus[] }>('/platforms/status', 3000)
-  const [busy, setBusy] = useState(''), [message, setMessage] = useState(''), [fail, setFail] = useState('')
+  const douyinCli = useData<DouyinCliState>('/douyin-cli/status', 5000)
+  const [busy, setBusy] = useState(''), [message, setMessage] = useState(''), [fail, setFail] = useState(''), [authOpen, setAuthOpen] = useState(false)
+  const cliStatus = douyinCliStatusLabel(douyinCli.data)
   const platforms = ['douyin', 'xiaohongshu'] as const
   async function update(platform: string, values: Record<string, unknown>) {
     setBusy(platform); setFail('')
@@ -255,12 +256,15 @@ function PlatformSettingsPanel() {
             <Badge tone={logged ? 'success' : state?.login_running ? 'warning' : 'subtle'}>{logged ? '已登录' : state?.login_running ? '等待登录' : '未登录'}</Badge>
           </div>
           <div className="platform-card-body">
-            {logged && state?.session_saved_at && <p className="muted text-sm">登录状态已保存于 {dateTime(state.session_saved_at)}</p>}
             {!state?.node_available && <p className="notice">未找到 Node.js，登录功能暂不可用。请安装 Node.js 或配置路径。</p>}
             <div className="platform-card-row">
               <label>浏览器<select aria-label={`${platformLabels[platform]}浏览器`} value={config.channel} disabled={busy === platform} onChange={e => void update(platform, { channel: e.target.value, enabled: config.enabled })}><option value="msedge">Microsoft Edge</option><option value="chrome">Google Chrome</option><option value="chromium">内置 Chromium</option></select></label>
               <span className="sync-auto"><span>启用采集</span><button type="button" className="switch" aria-label={config.enabled ? `关闭${platformLabels[platform]}采集` : `开启${platformLabels[platform]}采集`} aria-pressed={config.enabled} disabled={busy === platform} onClick={() => void update(platform, { enabled: !config.enabled, channel: config.channel })}><span className="switch-thumb" /></button></span>
             </div>
+            {platform === 'douyin' && <div className="platform-card-row platform-cli-row">
+              <span className="platform-cli-label">收藏同步授权<span className="sync-status" data-state={cliStatus.state} title={douyinCli.data?.expires_at ? '授权到期 ' + dateTime(douyinCli.data.expires_at) : undefined}>{cliStatus.label}</span></span>
+              {douyinCli.data?.available && <button type="button" className="button small" onClick={() => setAuthOpen(true)}>{douyinCli.data.logged_in ? '重新授权收藏' : '授权抖音收藏'}</button>}
+            </div>}
             <div className="actions">
               <button className="button primary" disabled={busy === platform || !state?.node_available} onClick={() => void login(platform, config.channel)}><KeyRound size={15} />{busy === platform ? '正在打开…' : logged ? '重新登录' : `登录${platformLabels[platform]}`}</button>
               <button className="button" onClick={() => status.reload()}><RefreshCw size={15} />刷新状态</button>
@@ -269,6 +273,7 @@ function PlatformSettingsPanel() {
         </section>
       })}
     </div>}
+    {authOpen && <DouyinAuthDialog onClose={() => setAuthOpen(false)} onDone={() => { douyinCli.reload(); setAuthOpen(false) }} />}
   </>
 }
 
@@ -290,8 +295,7 @@ function AccountPanel() {
           <div className="account-details"><div><span>邮箱</span><b>{data.account.email}</b></div><div><span>显示名称</span><b>{data.account.name}</b></div></div>
           <div className="actions"><button className="button" disabled={busy} onClick={() => void logout()}><LogOut size={15} />{busy ? '正在退出…' : '退出账号'}</button></div>
         </> : <>
-          <p className="muted">当前使用本机模式，未登录云端账号。管理员可在 .env 中设置 <code>ACCOUNT_SERVER_URL</code> 与 <code>ACCOUNT_REQUIRED=true</code> 启用多人注册登录。</p>
-          <div className="actions"><button className="button" onClick={reload}><RefreshCw size={15} />刷新</button></div>
+          <div className="actions"><Badge tone="subtle">本机模式</Badge><button className="button" onClick={reload}><RefreshCw size={15} />刷新</button></div>
         </>}
       </div>
     </section>}

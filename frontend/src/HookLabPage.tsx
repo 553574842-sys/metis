@@ -5,8 +5,8 @@ import type { Work, WorkDetail } from './api'
 import { useData } from './hooks'
 import { HookLabPanel } from './HookLabPanel'
 import { pageNumber, usePageQuery } from './navigation'
-import { Empty, ErrorBox, PageTitle, Skeleton, Source } from './components'
-import { Avatar, Cover, PlatformIcon, StatusDot, shortTitle } from './visual'
+import { Empty, ErrorBox, PageTitle, Skeleton } from './components'
+import { Cover, PlatformIcon, StatusDot, shortTitle } from './visual'
 import { SectionTabs } from './SectionTabs'
 
 const tabs = [
@@ -35,8 +35,8 @@ export function HookLabPage() {
     if (!selected && data?.items.length) updatePage({ work: data.items[0].id }, true)
   }, [selected, data])
 
-  return <div className="works-page hook-lab-page">
-    <PageTitle title="爆款拆解" description="从已解析的作品中，拆解 Hook 类型、脚本分段结构、爆款原因，并给出小红书 / 视频号改写方向。" />
+  return <div className="visual-page works-page hook-lab-page">
+    <PageTitle title="爆款拆解" />
     <SectionTabs label="资料库视图" items={[{ to: '/works', label: '作品', active: false }, { to: '/accounts', label: '创作者', active: false }, { to: '/hook-lab', label: '爆款拆解', active: true }]} />
     <ErrorBox error={error} />
     <div className="filter-bar">
@@ -73,13 +73,13 @@ function HookLabDetail({ workId, onChange }: { workId: string; onChange: () => v
       <div className="work-detail-heading hook-detail-heading">
         <div className="hook-detail-hero">
           <Cover src={coverUrl} title={data.title} contentType={data.content_type} size="banner" />
-          <div className="hook-hero-top">
-            <PlatformIcon platform={data.platform} size={22} />
-            <Link className="icon-button visual-icon-button hook-hero-link" to={`/works?work=${workId}`} aria-label="在资料库中查看原文与解析" title="在资料库中查看原文与解析"><ArrowUpRight size={17} /></Link>
-          </div>
-          <div className="hook-hero-meta"><Avatar name={data.creator} size={24} /><span>{data.creator}</span><Source value={data.source_mode} /></div>
+          <Link className="icon-button visual-icon-button hook-hero-link hook-hero-link-float" to={`/works?work=${workId}`} aria-label="在资料库中查看原文与解析" title="在资料库中查看原文与解析"><ArrowUpRight size={17} /></Link>
         </div>
         <h2>{shortTitle(data.title)}</h2>
+        <div className="hook-detail-meta">
+          <span className="work-viewer-platform"><PlatformIcon platform={data.platform} size={16} /></span>
+          <span>{data.creator}</span>
+        </div>
       </div>
       <div className="hook-lab-body"><HookLabPanel workId={workId} onChange={onChange} /></div>
     </>}

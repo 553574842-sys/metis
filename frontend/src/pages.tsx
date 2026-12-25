@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, ArrowUpRight, Plus, Upload, Search, RefreshCw, FileText, Video, Check, ChevronLeft, ChevronRight, ShieldCheck, Cpu, HardDrive, KeyRound, Network, CalendarDays, X, Users, Library, BrainCircuit, Sparkles, AlertCircle, Clock, ExternalLink, Flame, Layers, Lightbulb, ListFilter, MessageSquare, Quote, Scale, SlidersHorizontal, Activity, Server, BookOpen } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Plus, Upload, Search, RefreshCw, FileText, Video, Check, ChevronLeft, ChevronRight, ShieldCheck, Cpu, HardDrive, KeyRound, Network, X, Users, Library, BrainCircuit, Sparkles, AlertCircle, Clock, ExternalLink, Flame, Layers, Lightbulb, ListFilter, MessageSquare, Quote, Scale, SlidersHorizontal, Activity, Server, BookOpen } from 'lucide-react'
 import { api, post, platformName, dateTime, bytes, stateName } from './api'
 import type { Creator, Work, WorkDetail, Evidence, Answer, Overview, DailyReport, Health, Job, Alert, Adapter, Storage, Relation } from './api'
 import { useData } from './hooks'
@@ -13,8 +13,10 @@ import { KnowledgeBrowser } from './KnowledgeBrowser'
 import { CreatorLibrary } from './CreatorLibrary'
 import { pageNumber, usePageQuery } from './navigation'
 import { Badge, Status, Source, SourceLink, PageTitle, ErrorBox, Empty, Skeleton, Modal, EvidenceCard } from './components'
-import { Avatar, Cover, PlatformIcon, StatusDot, stateTone, shortTitle, InfoTip } from './visual'
+import { Avatar, Cover, PlatformIcon, StatusDot, stateTone, shortTitle } from './visual'
 import { SectionTabs } from './SectionTabs'
+import { PlatformAuthGuide } from './PlatformAuth'
+import { LearningProgressPanel } from './LearningQueue'
 
 export function OverviewPage() {
   const { data, error, reload } = useData<Overview>('/overview', 5000)
@@ -22,10 +24,10 @@ export function OverviewPage() {
   const processing = ['pending_capture', 'capturing', 'pending_analysis', 'analyzing']
   const countOf = (keys: string[]) => data ? keys.reduce((sum, key) => sum + (data.states[key] ?? 0), 0) : 0
   const stats = data ? [
-    { label: '追踪创作者', value: data.tracking_count, icon: Users, hint: '跟踪名单中的账号' },
-    { label: '已收录作品', value: data.work_count, icon: Library, hint: `${countOf(processing)} 条处理中 · ${data.states['failed_retryable'] ?? 0} 条待重试` },
-    { label: '可检索知识', value: data.knowledge_count, icon: BrainCircuit, hint: '已入库的知识条目' },
-    { label: '今日新增', value: data.today_knowledge_count, icon: Sparkles, hint: '今天入库的知识' },
+    { label: '追踪创作者', value: data.tracking_count, icon: Users, hint: '' },
+    { label: '已收录作品', value: data.work_count, icon: Library, hint: countOf(processing) || (data.states['failed_retryable'] ?? 0) ? `${countOf(processing)} 条处理中 · ${data.states['failed_retryable'] ?? 0} 条待重试` : '' },
+    { label: '可检索知识', value: data.knowledge_count, icon: BrainCircuit, hint: '' },
+    { label: '今日新增', value: data.today_knowledge_count, icon: Sparkles, hint: '' },
   ] : []
   const totalStages = data ? stages.reduce((sum, state) => sum + (data.states[state] ?? 0), 0) : 0
   const groups = data ? [
@@ -34,24 +36,18 @@ export function OverviewPage() {
     { key: 'failed', label: '待重试', tone: 'danger' as const, count: countOf(['failed_retryable']) },
   ] : []
   return <div className="overview-page">
-    <header className="overview-head">
-      <div className="overview-head-copy">
-        <div className="hero-eyebrow"><CalendarDays size={14} />{data?.today ?? '今天'}{data && <><span className="dot" />{data.mode === 'mock' ? '本地演示' : '云端解析'}</>}</div>
-        <h1>知识总览</h1>
-        <p className="hero-sub">追踪创作者、处理作品与沉淀知识，一眼看清当前进度。</p>
-      </div>
-      <div className="overview-head-actions">
-        <button className="button hero-ghost" onClick={reload}><RefreshCw size={15} />刷新</button>
-        <Link className="button primary" to="/accounts"><Plus size={16} />添加创作者</Link>
-      </div>
-    </header>
+    <PageTitle title="知识总览" action={<div className="actions">
+      <button className="button" onClick={reload}><RefreshCw size={15} />刷新</button>
+      <Link className="button primary" to="/accounts"><Plus size={16} />添加创作者</Link>
+    </div>} />
     <SectionTabs label="总览视图" items={[{ to: '/', label: '总览', active: true }, { to: '/reports', label: '每日报告', active: false }]} />
+    <PlatformAuthGuide />
     <ErrorBox error={error} />
     {!data ? <Skeleton /> : <>
       <div className="overview-kpis">{stats.map(item => <div className="overview-kpi" key={item.label}>
         <div className="overview-kpi-top"><span className="kpi-icon"><item.icon size={18} strokeWidth={1.7} aria-hidden="true" /></span><span className="kpi-label">{item.label}</span></div>
         <strong className="kpi-value">{item.value.toLocaleString()}</strong>
-        <small className="kpi-hint">{item.hint}</small>
+        {item.hint && <small className="kpi-hint">{item.hint}</small>}
       </div>)}</div>
       <div className="overview-grid">
         <section className="panel overview-knowledge-panel">
@@ -78,7 +74,7 @@ export function OverviewPage() {
           </section>
           <section className="report-callout">
             <div className="callout-icon"><FileText size={20} /></div>
-            <div className="callout-copy"><h2>每日报告</h2><p>每天一份知识简报</p></div>
+            <div className="callout-copy"><h2>每日报告</h2></div>
             <Link to="/reports" aria-label="阅读每日报告" title="阅读每日报告"><ArrowRight size={17} /></Link>
           </section>
           {data.unread_alerts > 0 && <Link to="/system" className="alert-callout"><AlertCircle size={16} /><span>{data.unread_alerts} 条后台通知</span><ChevronRight size={15} /></Link>}
@@ -125,7 +121,7 @@ export function AccountsPage() {
     catch (e) { setFormError((e as Error).message) } finally { setBusy(false) }
   }
   return <div className="visual-page accounts-page">
-    <PageTitle title="账号管理" description="独立管理指定创作者；平台取关不会改变这里的跟踪名单。" action={<div className="actions"><button className="button" onClick={() => { setPanel('batch'); setResult(null) }}><Upload size={16} />批量导入</button><button className="button primary" onClick={() => setPanel('single')}><Plus size={16} />添加账号</button></div>} />
+    <PageTitle title="账号管理" action={<div className="actions"><button className="button" onClick={() => { setPanel('batch'); setResult(null) }}><Upload size={16} />批量导入</button><button className="button primary" onClick={() => setPanel('single')}><Plus size={16} />添加账号</button></div>} />
     <SectionTabs label="资料库视图" items={[{ to: '/works', label: '作品', active: false }, { to: '/accounts', label: '创作者', active: true }, { to: '/hook-lab', label: '爆款拆解', active: false }]} />
     <ErrorBox error={error || formError} />
     {message && <div className="success-message" role="status"><Check size={16} />{message}</div>}
@@ -166,7 +162,6 @@ export function AccountsPage() {
               <div className="account-detail-item"><span className="detail-icon"><Clock size={16} /></span><div><small>下次检查</small><b>{dateTime(creator.next_check_at)}</b></div></div>
               <div className="account-detail-item"><span className="detail-icon"><Layers size={16} /></span><div><small>历史归档</small><b>{creator.history_scan_state === 'mock_fixture_end' ? '演示样例已扫描' : creator.history_scan_state === 'manual' ? '人工导入' : creator.history_scan_state === 'pending' ? '等待扫描' : '覆盖范围待核验'}</b></div></div>
             </div>
-            {creator.next_check_at && <p className="muted text-sm">每 24 小时检查一次新作品</p>}
             <div className="account-actions">
               <button className="button small" onClick={() => setScanCreator(creator)}><ListFilter size={14} />扫描记录</button>
               {creator.source_mode !== 'manual' && <><button className="button small" disabled={busy || creator.tracking_state !== 'tracking'} onClick={() => void action(creator, 'scan')}><RefreshCw size={14} />立即检查</button><button className={`button small${creator.tracking_state === 'tracking' ? '' : ' primary'}`} disabled={busy} onClick={() => creator.tracking_state === 'tracking' ? setStop(creator) : void action(creator, 'resume')}>{creator.tracking_state === 'tracking' ? '停止跟踪' : '恢复跟踪'}</button></>}
@@ -198,8 +193,9 @@ export function WorksPage() {
   const [capture, setCapture] = useState(false)
   const selected = params.get('work')
   return <div className="visual-page works-page">
-    <PageTitle title="作品资料库" description="归档内容、声画资料与解析结果，在这里一一对应。" action={<div className="actions"><button className="button" onClick={() => setUpload(true)}><Upload size={16} />手动导入素材</button><button className="button primary" onClick={() => setCapture(true)}><Video size={16} />采集作品链接</button></div>} />
+    <PageTitle title="作品资料库" action={<div className="actions"><button className="button" onClick={() => setUpload(true)}><Upload size={16} />手动导入素材</button><button className="button primary" onClick={() => setCapture(true)}><Video size={16} />采集作品链接</button></div>} />
     <SectionTabs label="资料库视图" items={[{ to: '/works', label: '作品', active: true }, { to: '/accounts', label: '创作者', active: false }, { to: '/hook-lab', label: '爆款拆解', active: false }]} />
+    <LearningProgressPanel />
     {capture && <CaptureWork onClose={() => setCapture(false)} onDone={id => { setCapture(false); reload(); updatePage({ work: id, work_tab: null }) }} />}
     <section className="panel favorites-panel" aria-label="收藏同步"><div className="favorites-bar"><DouyinFavoritesPanel /><XhsFavoritesPanel /></div></section>
     <NightBatchPanel />
@@ -284,7 +280,6 @@ function WorkViewer({ id, onClose }: { id: string; onClose: () => void }) {
     catch (e) { setMessage((e as Error).message) }
     finally { setBusy(false) }
   }
-  const stateLabel = data ? stateName[data.processing_state] ?? data.processing_state : ''
   return <section className="panel work-inspector visual-work-inspector" aria-label="作品与解析资料" onKeyDown={e => { if (e.key === 'Escape') onClose() }}>
     <div className="modal-header"><h2>作品与解析资料</h2><button className="icon-button visual-icon-button" aria-label="关闭" onClick={onClose}><X size={20} /></button></div>
     <ErrorBox error={error} />
@@ -292,18 +287,12 @@ function WorkViewer({ id, onClose }: { id: string; onClose: () => void }) {
       <div className="work-detail-heading visual-work-heading">
         <div className="work-viewer-hero">
           <Cover src={coverUrl} title={data.title} contentType={data.content_type} size="banner" />
-          <div className="hook-hero-top">
-            <PlatformIcon platform={data.platform} size={22} />
-            <Source value={data.source_mode} />
-          </div>
-          <div className="hook-hero-meta">
-            <span aria-hidden="true"><Avatar name={data.creator} size={24} /></span><span>{data.creator}</span>
-            <span className="work-viewer-state"><StatusDot tone={stateTone(data.processing_state)} label={stateLabel} />{stateLabel}</span>
-          </div>
         </div>
         <div className="work-viewer-title">
           <h2>{shortTitle(data.title)}</h2>
-          <div className="work-viewer-links"><span className="muted text-sm"><Clock size={13} />{dateTime(data.published_at)}</span><SourceLink url={data.original_url} mode={data.source_mode} /></div>
+          <div className="work-viewer-links">
+            <span className="work-viewer-platform"><PlatformIcon platform={data.platform} size={16} /></span>
+            <span className="muted text-sm"><Clock size={13} />{dateTime(data.published_at)}</span><SourceLink url={data.original_url} mode={data.source_mode} /></div>
         </div>
       </div>
       {(data.text_sources?.length ?? 0) > 0 && <details className="detail-content visual-detail-block"><summary>文本来源与质量记录</summary>{data.text_sources?.map(source => <article key={source.id}><p>{source.source === 'douyin_cli' ? '官方文本' : source.source === 'local_asr' ? '本地转写' : '模型转写'} · {dateTime(source.fetched_at)} · {source.error_code ? `获取失败：${source.error_code}` : '已获取，未经逐句核对'}</p>{source.quality.warnings?.map(note => <p key={note}>{note}</p>)}{source.raw_text && <pre className="preserve">{source.raw_text}</pre>}</article>)}</details>}
@@ -364,7 +353,6 @@ function ImportWork({ creators, onClose, onDone }: { creators: Creator[]; onClos
   }
   return <Modal title="导入有权使用的素材" onClose={onClose}>
     <div className="modal-body visual-modal-body">
-      <p className="muted text-sm">视频解析成功入库后会删除原文件。</p>
       <form onSubmit={submit}>
         <div className="form-grid">
           <label>来源平台<select name="platform" value={platform} onChange={e => setPlatform(e.target.value)}><option value="douyin">抖音</option><option value="xiaohongshu">小红书</option></select></label>
@@ -432,8 +420,8 @@ export function KnowledgePage() {
   }
   const tabs = [['search', '知识检索', Search], ['ask', 'AI 问答', MessageSquare], ['compare', '观点比较', Scale], ['relations', '知识关联', Network]] as const
   return <div className="visual-page knowledge-page">
-    <PageTitle title="AI 知识中心" description="检索、提问、比较；每一项结论都回到原文证据。" />
-    <div className="tabs primary-tabs visual-tabs" role="tablist" aria-label="知识功能">
+    <PageTitle title="AI 知识中心" />
+    <div className="tabs primary-tabs visual-tabs page-tabs" role="tablist" aria-label="知识功能">
       {tabs.map(([key, label, Icon]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'selected' : ''} onClick={() => updatePage({ tab: key })}><Icon size={15} />{label}</button>)}
     </div>
     <ErrorBox error={error || knowledge.error || tagCatalog.error} />
@@ -452,6 +440,7 @@ export function KnowledgePage() {
         <label className="inline-control"><TagIcon /><span>标签</span><select aria-label="知识标签筛选" value={tag} onChange={e => updatePage({ tag: e.target.value, offset: 0, item: null })}><option value="">全部标签</option>{tagCatalog.data?.items.map(item => <option key={item.id} value={item.id}>{item.label}{item.count !== undefined ? `（${item.count}）` : ''}</option>)}</select></label>
         {tab === 'search' && <label className="inline-control"><SortIcon /><span>排序</span><select aria-label="知识时间排序" value={sort} onChange={e => updatePage({ sort: e.target.value === 'relevance' ? null : e.target.value, offset: 0, item: null })}><option value="relevance">默认排序</option><option value="newest">入库时间倒序 · 最新在前</option><option value="oldest">入库时间正序 · 最早在前</option></select></label>}
       </div>
+      {tab === 'search' && knowledge.data?.mode === 'exact' && <button type="button" className="button small knowledge-related" onClick={() => updatePage({ match: 'related', offset: 0, item: null })}>查找相近内容</button>}
       <details className="filter-disclosure visual-filter-disclosure"><summary><SlidersHorizontal size={14} />筛选条件<ChevronRight size={15} /></summary><div className="filter-bar">
         <select aria-label="知识平台筛选" value={platform} onChange={e => updatePage({ platform: e.target.value, offset: 0, item: null })}><option value="">全部平台</option><option value="douyin">抖音</option><option value="xiaohongshu">小红书</option></select>
         {tab !== 'compare' && <select aria-label="知识账号筛选" value={creator} onChange={e => updatePage({ creator: e.target.value, offset: 0, item: null })}><option value="">全部创作者</option>{creators.data?.items.map(x => <option key={x.id} value={x.id}>{x.display_name}</option>)}</select>}
@@ -460,11 +449,6 @@ export function KnowledgePage() {
       </div></details>
     </div>}
     {tab === 'search' && <>
-      <div className="result-meta"><span role="status">{knowledge.data
-        ? query ? `“${query}” · 找到 ${knowledge.data.total} 条结果` : `最近知识 · ${knowledge.data.total} 条`
-        : knowledge.error ? '暂未取得本次检索结果' : '正在检索知识…'}</span>{knowledge.data?.mode === 'exact'
-        ? <button type="button" className="text-button" onClick={() => updatePage({ match: 'related', offset: 0, item: null })}>查找相近内容</button>
-        : <span className="result-hint"><Layers size={13} />知识、图片文字与画面描述</span>}</div>
       {!knowledge.data ? knowledge.error ? null : <Skeleton /> : knowledge.data.items.length ? <><KnowledgeBrowser items={knowledge.data.items} />{knowledge.data.total > 60 && <nav className="pagination" aria-label="知识分页"><span>{offset + 1}–{Math.min(offset + 60, knowledge.data.total)} / {knowledge.data.total}</span><button className="button small" disabled={!offset} onClick={() => updatePage({ offset: Math.max(0, offset - 60), item: null })}>上一页</button><button className="button small" disabled={offset + 60 >= knowledge.data.total} onClick={() => updatePage({ offset: offset + 60, item: null })}>下一页</button></nav>}</> : <Empty title="未找到相关知识">尝试更具体的术语，或导入相关资料。</Empty>}
     </>}
     {['ask', 'compare'].includes(tab) && <>
@@ -538,7 +522,7 @@ export function ReportsPage() {
   function pick(iso: string) { setSelected(iso); setDate(iso); setMonth(iso.slice(0, 7)) }
   async function generate() { setBusy(true); setMessage(''); try { await post(`/reports/daily/${date}/generate`); setMessage('日报生成已排队，完成后自动显示。'); setSelected(date); setMonth(date.slice(0, 7)); reload() } catch (e) { setMessage((e as Error).message) } finally { setBusy(false) } }
   return <div className="visual-page reports-page">
-    <PageTitle title="每日分析报告" description="每天一份，把新增作品、知识与尚未完成的资料覆盖整理清楚。" action={<div className="actions"><input aria-label="报告生成日期" type="date" value={date} onChange={e => setDate(e.target.value)} /><button className="button primary" disabled={busy} onClick={() => void generate()}><RefreshCw size={16} />{busy ? '提交中…' : '生成日报'}</button></div>} />
+    <PageTitle title="每日分析报告" action={<div className="actions"><input aria-label="报告生成日期" type="date" value={date} onChange={e => setDate(e.target.value)} /><button className="button primary" disabled={busy} onClick={() => void generate()}><RefreshCw size={16} />{busy ? '提交中…' : '生成日报'}</button></div>} />
     <SectionTabs label="总览视图" items={[{ to: '/', label: '总览', active: false }, { to: '/reports', label: '每日报告', active: true }]} />
     <ErrorBox error={error} />
     {message && <div className="notice" role="status">{message}</div>}
@@ -565,7 +549,7 @@ export function ReportsPage() {
                 onClick={() => pick(iso)}>{day}</button>
             })}
           </div>
-          <div className="report-cal-foot"><span className="report-cal-legend">有日报的日期</span><span>本月 {monthCount} 份</span></div>
+          <div className="report-cal-foot"><span>本月 {monthCount} 份</span></div>
         </div>
         <div className="report-recent">
           <h4>最近日报</h4>
@@ -621,9 +605,9 @@ export function SystemPage() {
   const unread = alerts.data?.items.filter(x => !x.read_at).length ?? 0
   const usedPercent = storage.data && storage.data.total_bytes ? Math.min(100, Math.max(0, (1 - storage.data.free_bytes / storage.data.total_bytes) * 100)) : 0
   return <div className="visual-page system-page">
-    <PageTitle title="系统运行监控" description="查看处理任务、平台接入、重要后台通知和数据保护状态。" />
+    <PageTitle title="系统运行监控" />
     <SectionTabs label="设置与系统视图" items={[{ to: '/settings', label: '基础设置', active: false }, { to: '/system', label: '运行与系统', active: true }]} />
-    <div className="tabs primary-tabs visual-tabs" role="tablist" aria-label="系统分类">
+    <div className="tabs primary-tabs visual-tabs page-tabs" role="tablist" aria-label="系统分类">
       {tabs.map(([key, label, Icon]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'selected' : ''} onClick={() => setTab(key)}><Icon size={15} />{label}{key === 'alerts' && unread > 0 && <Badge tone="warning">{unread}</Badge>}</button>)}
     </div>
     <ErrorBox error={error || health.error || jobs.error || alerts.error || adapters.error || storage.error || backups.error || keys.error} />
@@ -646,7 +630,6 @@ export function SystemPage() {
           </div>
         </div>)}</div>
         {allJobs.length > jobPageSize && <div className="pagination"><span>{safeJobPage * jobPageSize + 1}–{Math.min((safeJobPage + 1) * jobPageSize, allJobs.length)} / {allJobs.length}</span><button className="button small" disabled={!safeJobPage} onClick={() => setJobPage(safeJobPage - 1)}>上一页</button><button className="button small" disabled={(safeJobPage + 1) * jobPageSize >= allJobs.length} onClick={() => setJobPage(safeJobPage + 1)}>下一页</button></div>}</>}
-        <div className="system-hint"><InfoTip label="重试说明">可恢复失败额外重试 3 次，依次等待 10 分钟、30 分钟、1 小时。平台要求更长等待时优先服从；权限失败不强制重试。</InfoTip><span>失败重试规则</span></div>
       </section>
     </>}
     {tab === 'adapters' && <>
@@ -655,7 +638,6 @@ export function SystemPage() {
         <div className="config-summary visual-provider-card">
           <span className={`provider-tile is-${health.data?.ai.status ?? 'unknown'}`}><Cpu size={24} /></span>
           <div><h3>{health.data?.ai.status === 'mock' ? 'Mock Provider · 不产生费用' : health.data?.ai.status === 'waiting_configuration' ? '等待云端配置' : '云端已配置，待真实调用验证'}</h3>
-            <p>在「偏好设置 → AI 模型」中配置，密钥只保存在本机。</p>
             {health.data && <span className="provider-meta"><Clock size={13} />日报工程默认 {String(health.data.report_schedule.hour).padStart(2, '0')}:{String(health.data.report_schedule.minute).padStart(2, '0')} · {health.data.report_schedule.timezone}</span>}
           </div>
         </div>
@@ -667,7 +649,7 @@ export function SystemPage() {
       </section>)}</div>
     </>}
     {tab === 'alerts' && <section className="panel visual-system-panel">
-      <div className="section-header"><div className="panel-heading-with-icon"><span className="panel-icon-tile"><AlertCircle size={17} /></span><h2>重要后台通知</h2></div><span className="muted text-sm">仅在系统后台显示</span></div>
+      <div className="section-header"><div className="panel-heading-with-icon"><span className="panel-icon-tile"><AlertCircle size={17} /></span><h2>重要后台通知</h2></div></div>
       {!alerts.data ? <Skeleton /> : !alerts.data.items.length ? <Empty title="当前没有重要异常">短暂故障恢复后只留日志；严重故障或重试耗尽会在这里提示。</Empty> : <div className="alert-list">{alerts.data.items.map(x => <article className="alert-row visual-alert-row" key={x.id}>
         <span className={`alert-icon${x.resolved_at ? ' is-resolved' : ''}`}><AlertCircle size={17} /></span>
         <div className="alert-main"><div className="alert-head"><Badge tone={x.resolved_at ? 'success' : 'warning'}>{x.resolved_at ? '已解决' : x.read_at ? '已读' : '未读'}</Badge><small>{dateTime(x.created_at)}</small></div><b>{x.message}</b></div>
@@ -685,7 +667,6 @@ export function SystemPage() {
       <section className="panel visual-system-panel">
         <div className="section-header"><div className="panel-heading-with-icon"><span className="panel-icon-tile"><ShieldCheck size={17} /></span><h2>备份记录</h2></div><button disabled={busy} className="button primary" onClick={async () => { setMessage(''); if (await mutate('/system/backups')) setMessage('已提交到配置的备份目录；结果将在记录中显示。') }}><ShieldCheck size={16} />运行备份</button></div>
         {message && <div className="notice" role="status">{message}</div>}
-        <p className="muted backup-note"><InfoTip label="备份说明">第二盘 / NAS 目标使用 BACKUP_DIR 配置；未进行异盘实测时不能算真实备份验收通过。恢复使用 scripts/restore.ps1。</InfoTip><span>备份与恢复说明</span></p>
         {backups.data?.items.length ? <div className="backup-list">{backups.data.items.map(x => <div className="backup-record visual-backup-row" key={x.id}>
           <span className={`backup-icon${x.result === 'success' ? ' is-ok' : ''}`}><ShieldCheck size={16} /></span>
           <span className="backup-time">{dateTime(x.started_at)}</span>
@@ -697,7 +678,6 @@ export function SystemPage() {
     {tab === 'keys' && <>
       <section className="panel visual-system-panel">
         <div className="section-header"><div className="panel-heading-with-icon"><span className="panel-icon-tile"><KeyRound size={17} /></span><h2>只读 Agent API Key</h2></div></div>
-        <p className="muted panel-note">供其他 AI Agent 只读检索；Key 只存哈希，可随时撤销。</p>
         <form className="key-form visual-key-form" onSubmit={async e => { e.preventDefault(); setBusy(true); setError(''); try { const value = await post<{ key: string }>('/system/api-keys', { name: keyName }); setNewKey(value.key); setKeyName(''); keys.reload() } catch (e) { setError((e as Error).message) } finally { setBusy(false) } }}>
           <input aria-label="API Key 名称" placeholder="用途名称，例如个人助手" value={keyName} onChange={e => setKeyName(e.target.value)} required maxLength={100} />
           <button className="button primary" disabled={busy}><Plus size={15} />创建只读 Key</button>

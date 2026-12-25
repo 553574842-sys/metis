@@ -554,6 +554,45 @@ def douyin_cli_status(db=Depends(get_db)):
         return {'available': False, 'logged_in': False, 'error': error.message}
 
 
+_douyin_auth_qr: Path | None = None
+
+
+@api.post('/douyin-cli/auth/start', dependencies=[Depends(admin)])
+def douyin_cli_auth_start():
+    global _douyin_auth_qr
+    from .douyin_cli import DouyinCLI
+    result = DouyinCLI().auth_login_begin()
+    path = result.get('qr_image_path')
+    candidate = Path(path) if path else None
+    _douyin_auth_qr = candidate if candidate and candidate.is_file() else None
+    if not _douyin_auth_qr:
+        raise HTTPException(409, '未能取得授权二维码，请稍后重试。')
+    return {'started': True, 'expires_at': result.get('expires_at'),
+            'qr_image_url': '/api/v1/douyin-cli/auth/qr?v=' + uuid4().hex}
+
+
+@api.get('/douyin-cli/auth/qr', dependencies=[Depends(admin)])
+def douyin_cli_auth_qr():
+    if not _douyin_auth_qr or not _douyin_auth_qr.is_file():
+        raise HTTPException(404, '二维码已失效，请重新获取')
+    return FileResponse(_douyin_auth_qr, media_type='image/png', headers={'Cache-Control': 'no-store'})
+
+
+@api.post('/douyin-cli/auth/complete', dependencies=[Depends(admin)])
+def douyin_cli_auth_complete():
+    from .douyin_cli import DouyinCLI
+    client = DouyinCLI()
+    result = client.auth_login_complete()
+    raw = result.get('status')
+    logged = False
+    if raw and raw != 'pending':
+        try:
+            logged = bool(client.auth_status().get('logged_in'))
+        except ProcessingError:
+            logged = False
+    return {'status': raw, 'logged_in': logged}
+
+
 @api.post('/douyin-cli/sync-favorites', dependencies=[Depends(admin)])
 def douyin_cli_sync(payload: FavoriteSyncInput, request: Request, db=Depends(get_db)):
     from .favorites import enqueue_sync

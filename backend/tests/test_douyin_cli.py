@@ -165,6 +165,14 @@ def test_own_only_restriction_has_specific_diagnostic(monkeypatch):
     assert error.value.diagnostic['service']['err_no']==28001007
 
 
+def test_auth_login_parses_json_after_qr_preview(monkeypatch):
+    cli_enabled(monkeypatch)
+    raw = 'QR image: C:/temp/qr.png\n████ ▄▄▄▄ ████\n' + json.dumps({'ok': True, 'data': {'status': 'pending', 'qr_image_path': 'C:/temp/qr.png', 'expires_at': '2026-12-26T02:05:14+08:00'}})
+    monkeypatch.setattr(douyin_cli.subprocess, 'run', lambda *a, **kw: SimpleNamespace(returncode=0, stdout=raw))
+    result = DouyinCLI().auth_login_begin()
+    assert result['status'] == 'pending' and result['qr_image_path'] == 'C:/temp/qr.png'
+
+
 def test_short_text_preserved_but_not_used(db, monkeypatch):
     monkeypatch.setattr(DouyinCLI,'fetch_video_text',lambda *a:{'text':'太短','log_id':'trace'})
     w=make_work(db);db.commit()

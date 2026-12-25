@@ -110,11 +110,10 @@ describe('知识阅读区与导航', () => {
     expect(navigation.getByRole('link', { name: '知识' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('页面说明保留原文并默认折叠', () => {
-    render(<PageTitle title="页面标题" description="已确认的说明文字，逐字保留。" />)
+  it('页面标题只渲染标题，不再挂说明浮层', () => {
+    render(<PageTitle title="页面标题" />)
     expect(screen.getByRole('heading', { name: '页面标题' })).toBeInTheDocument()
-    expect(screen.getByText('已确认的说明文字，逐字保留。')).not.toBeVisible()
-    fireEvent.click(screen.getByLabelText('页面标题说明'))
-    expect(screen.getByText('已确认的说明文字，逐字保留。')).toBeVisible()
+    expect(screen.queryByLabelText('页面标题说明')).not.toBeInTheDocument()
+    expect(document.querySelector('.page-help')).toBeNull()
   })
 })

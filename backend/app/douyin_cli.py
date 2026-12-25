@@ -15,6 +15,28 @@ class DouyinCLI:
         local = Path(os.environ.get('LOCALAPPDATA', '')) / 'douyin-open-cli/bin/douyin-open-cli.exe'
         self.executable = configured or shutil.which('douyin-open-cli') or (str(local) if local.is_file() else '')
 
+    @staticmethod
+    def _parse_stdout(stdout):
+        # `auth login` prints a QR preview before the JSON envelope; accept the last JSON document line.
+        try:
+            if len(stdout) > 8 * 1024 * 1024:
+                raise ValueError
+            for line in reversed(stdout.strip().splitlines()):
+                line = line.strip()
+                if not (line.startswith('{') and line.endswith('}')):
+                    continue
+                try:
+                    envelope = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(envelope, dict):
+                    data = envelope.get('data') or {}
+                    if isinstance(data, dict):
+                        return envelope, data
+            raise ValueError
+        except (ValueError, AttributeError):
+            raise ProcessingError('CLI_RESPONSE_INVALID', '官方 CLI 未返回有效资料。') from None
+
     def call(self, *args):
         if not settings.douyin_cli_enabled or not settings.platform_requests_enabled:
             raise ProcessingError('CLI_DISABLED', '官方抖音读取尚未启用。', False)
@@ -28,15 +50,7 @@ class DouyinCLI:
             raise ProcessingError('CLI_TIMEOUT', '官方读取超时，任务保留等待重试。') from None
         except OSError:
             raise ProcessingError('CLI_UNAVAILABLE', '官方 CLI 无法启动，请检查安装路径。', False) from None
-        try:
-            if len(result.stdout) > 8 * 1024 * 1024:
-                raise ValueError
-            envelope = json.loads(result.stdout)
-            data = envelope.get('data') or {}
-            if not isinstance(data, dict):
-                raise ValueError
-        except (ValueError, AttributeError):
-            raise ProcessingError('CLI_RESPONSE_INVALID', '官方 CLI 未返回有效资料。') from None
+        envelope, data = self._parse_stdout(result.stdout)
         if result.returncode or envelope.get('ok') is not True:
             error = envelope.get('error') or {}
             if not isinstance(error, dict):
@@ -62,6 +76,14 @@ class DouyinCLI:
     def auth_status(self):
         data = self.call('auth', 'status')
         return {key: data.get(key) for key in ('logged_in', 'open_id', 'expires_at', 'credential_status', 'missing_scopes')}
+
+    def auth_login_begin(self):
+        data = self.call('auth', 'login', '--begin', '--output', 'json')
+        return {key: data.get(key) for key in ('status', 'expires_at', 'qr_image_path', 'retry_after_seconds')}
+
+    def auth_login_complete(self):
+        data = self.call('auth', 'login', '--complete', '--output', 'json')
+        return {key: data.get(key) for key in ('status', 'expires_at', 'retry_after_seconds')}
 
     def account_key(self):
         import hashlib

@@ -25,8 +25,7 @@ function MobileSetup() {
   }, [])
   useEffect(() => { void refresh(); const timer = setInterval(() => void refresh(), 10000); return () => clearInterval(timer) }, [refresh])
   return <section className="inbox-setup inbox-zone" role="tabpanel" id="inbox-panel-setup" aria-labelledby="inbox-tab-setup">
-    <div className="inbox-zone-head"><span className="inbox-kicker">DEVICE</span><div className="inbox-zone-title"><span className="inbox-step-tile lavender"><Smartphone size={20} /></span><h2>连接你的 iPhone</h2></div></div>
-    <p className="inbox-zone-note">同一 Tailscale 账号，完成一次配对。</p>
+    <div className="inbox-zone-head"><div className="inbox-zone-title"><span className="inbox-step-tile lavender"><Smartphone size={20} /></span><h2>连接你的 iPhone</h2></div></div>
     <ErrorBox error={error} />
     {devices?.phone_url ? <div className="inbox-phone-address"><span>在 iPhone 的 Safari 打开</span><a href={devices.phone_url} target="_blank" rel="noreferrer">{devices.phone_url}<ArrowUpRight size={15} /></a></div>
       : <div className="notice">手机访问地址尚未就绪。电脑登录 Tailscale 并启用私有连接后，这里会显示地址。</div>}
@@ -35,7 +34,6 @@ function MobileSetup() {
       try { setPairing(await post('/inbox/pairings')) } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
     }}>{busy ? '正在生成…' : pairing ? '生成新配对码' : '生成一次性配对码'}</button>
     {pairing && <div className="inbox-pair-code" role="status"><span>在手机输入这 8 位数字</span><strong>{pairing.code.slice(0, 4)} {pairing.code.slice(4)}</strong><small>有效至 {when(pairing.expires_at)}，使用一次后失效。</small></div>}
-    <div className="inbox-meta-tags"><span className="inbox-chip lavender"><Smartphone size={13} />手机免密</span><span className="inbox-chip mint"><Clock3 size={13} />90 天有效</span></div>
     {!!devices?.items.length && <div className="inbox-devices"><h3>已配对设备</h3>{devices.items.map(device => <div key={device.id}>
       <span><b>{device.name}</b><small>{device.revoked ? '已撤销' : `有效至 ${when(device.expires_at)}`}</small></span>
       {!device.revoked && <button className="text-button" disabled={busy} onClick={async () => {
@@ -138,40 +136,34 @@ export function InboxPage({ embedded = false }: { embedded?: boolean } = {}) {
       }}><LogOut size={18} /></button>}
       <ThemeToggle />
     </div></header>}
-    <main className="inbox-main">{embedded ? <div className="page-title inbox-title"><div className="page-title-copy"><h1>学习收件箱</h1></div>{connection}</div> : <div className="inbox-intro">{connection}<h1>学习收件箱</h1></div>}
+    <main className="inbox-main">{embedded ? <div className="page-title inbox-title"><div className="page-title-copy"><h1>学习收件箱</h1></div></div> : <div className="inbox-intro">{connection}<h1>学习收件箱</h1></div>}
       <ErrorBox error={error} />
       {loading ? <Skeleton /> : !session ? <section className="inbox-pair-panel inbox-zone">
-        <div className="inbox-zone-head"><span className="inbox-kicker">PAIR</span><div className="inbox-zone-title"><span className="inbox-step-tile coral"><ShieldCheck size={20} /></span><h2>连接这台 iPhone</h2></div></div>
+        <div className="inbox-zone-head"><div className="inbox-zone-title"><span className="inbox-step-tile coral"><ShieldCheck size={20} /></span><h2>连接这台 iPhone</h2></div></div>
         <form onSubmit={async e => {
           e.preventDefault(); setBusy(true); setPairError('')
           try { setSession(await inboxApi<InboxSession>('/pair', { code, name: '我的 iPhone' })); setCode(''); setError('') }
           catch (e) { setPairError((e as Error).message) } finally { setBusy(false) }
         }}><label htmlFor="inbox-code">8 位配对码</label><input id="inbox-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" minLength={8} maxLength={8} required value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="输入 8 位数字" />
-          <ErrorBox error={pairError} /><button className="button primary" disabled={busy || code.length !== 8}>{busy ? '正在连接…' : '配对并进入'}<ArrowUpRight size={16} /></button></form>
-        <div className="inbox-meta-tags"><span className="inbox-chip mint"><ShieldCheck size={13} />保持 Tailscale 连接</span><span className="inbox-chip subtle">电脑端可撤销</span></div></section> : <>
+          <ErrorBox error={pairError} /><button className="button primary" disabled={busy || code.length !== 8}>{busy ? '正在连接…' : '配对并进入'}<ArrowUpRight size={16} /></button></form></section> : <>
         <div className="inbox-tabs" role="tablist" aria-label="收件箱内容">{([['submit', '提交链接'], ['learning', '我的学习'], ...(session.local ? [['setup', '连接 iPhone']] : [])] as const).map(([id, label]) =>
           <button key={id} role="tab" id={`inbox-tab-${id}`} aria-controls={`inbox-panel-${id}`} aria-selected={tab === id} onClick={() => { setTab(id as typeof tab); setMessage('') }}>{label}{id === 'learning' && data ? <span className="inbox-tab-count">{data.total}</span> : null}</button>)}</div>
         {message && <div className="inbox-success" role="status"><Check size={17} />{message}</div>}
         {tab === 'submit' && <>
           <div className="inbox-submit-grid">
             <section className="inbox-compose inbox-zone" role="tabpanel" id="inbox-panel-submit" aria-labelledby="inbox-tab-submit">
-              <div className="inbox-zone-head"><span className="inbox-kicker">SUBMIT</span><div className="inbox-zone-title"><span className="inbox-step-tile coral"><LinkIcon size={20} /></span><h2>把链接交给电脑</h2><span className="inbox-chip peach">链接 / 分享文案</span></div></div>
+              <div className="inbox-zone-head"><div className="inbox-zone-title"><span className="inbox-step-tile coral"><LinkIcon size={20} /></span><h2>把链接交给电脑</h2></div></div>
               <form onSubmit={submit}><label htmlFor="inbox-share">抖音链接或分享文案</label><textarea id="inbox-share" rows={5} maxLength={8000} required value={text} onChange={e => setText(e.target.value)} placeholder="粘贴抖音链接或分享文案…" />
                 <button className="button primary inbox-send" disabled={busy || !text.trim()}><Send size={17} />{busy ? '正在提交…' : '发送并开始学习'}</button></form>
-              <div className="inbox-meta-tags"><span className="inbox-chip peach"><Inbox size={13} />仅处理提交作品</span><span className="inbox-chip mint"><Clock3 size={13} />电脑保持在线</span><span className="inbox-chip lavender"><RefreshCw size={13} />MiniMax 解析</span></div>
             </section>
             <aside className="inbox-side">
               <section className="inbox-zone inbox-pipeline-card">
-                <div className="inbox-zone-head"><span className="inbox-kicker">PIPELINE</span><h2>后台流程</h2></div>
+                <div className="inbox-zone-head"><h2>后台流程</h2></div>
                 <ol className="inbox-pipeline">
-                  <li><span className="inbox-step-tile coral"><Inbox size={18} /></span><b>收下链接</b><span className="inbox-chip subtle">01</span></li>
-                  <li><span className="inbox-step-tile amber"><RefreshCw size={18} /></span><b>后台解析</b><span className="inbox-chip subtle">02</span></li>
-                  <li><span className="inbox-step-tile mint"><BookOpen size={18} /></span><b>留下知识</b><span className="inbox-chip subtle">03</span></li>
+                  <li><span className="inbox-step-tile coral"><Inbox size={18} /></span><b>收下链接</b></li>
+                  <li><span className="inbox-step-tile amber"><RefreshCw size={18} /></span><b>后台解析</b></li>
+                  <li><span className="inbox-step-tile mint"><BookOpen size={18} /></span><b>留下知识</b></li>
                 </ol>
-              </section>
-              <section className="inbox-zone inbox-tip-card">
-                <span className="inbox-kicker">IPHONE</span>
-                <details className="inbox-iphone-help"><summary>添加到主屏幕</summary><p>在 Safari 打开此页，点分享，再选「添加到主屏幕」。</p></details>
               </section>
             </aside>
           </div>
@@ -185,14 +177,14 @@ export function InboxPage({ embedded = false }: { embedded?: boolean } = {}) {
         </>}
         {tab === 'setup' && session.local && <MobileSetup />}
         {tab === 'learning' && <section className="inbox-learning" role="tabpanel" id="inbox-panel-learning" aria-labelledby="inbox-tab-learning">
-          <div className="inbox-list-heading"><div className="inbox-zone-title"><span className="inbox-kicker">MY LEARNING</span><h2>{selected ? '这条作品的学习情况' : '已提交的作品'}</h2></div><div className="inbox-list-tools">{updated && <span className="inbox-chip subtle"><Clock3 size={12} />{when(updated)} 更新</span>}<button className="icon-button" onClick={() => void refresh()} disabled={refreshing} aria-label="刷新学习记录"><RefreshCw size={18} className={refreshing ? 'inbox-spinning' : ''} /></button></div></div>
+          <div className="inbox-list-heading"><div className="inbox-zone-title"><h2>{selected ? '这条作品的学习情况' : '已提交的作品'}</h2></div><div className="inbox-list-tools">{updated && <span className="inbox-chip subtle"><Clock3 size={12} />{when(updated)} 更新</span>}<button className="icon-button" onClick={() => void refresh()} disabled={refreshing} aria-label="刷新学习记录"><RefreshCw size={18} className={refreshing ? 'inbox-spinning' : ''} /></button></div></div>
           {selected ? <><button className="text-button inbox-back" onClick={() => { setSelected(''); setDetail(null) }}><ArrowLeft size={15} />返回作品列表</button>{!detail ? <Skeleton /> : <article className="inbox-detail inbox-zone">
             <div className="inbox-detail-hero" aria-hidden="true"><Cover title={detail.title} contentType="video" size="card" /></div>
             <div className="inbox-detail-head"><div className="inbox-detail-tags"><span className="inbox-detail-creator"><span aria-hidden="true"><Avatar name={detail.creator} size={22} /></span>{detail.creator}</span><Badge tone={detail.knowledge_done ? 'success' : detail.error ? 'warning' : ''}>{stateName[detail.state] ?? detail.state}</Badge></div>
               <h3>{splitTitleTags(detail.title).text}</h3>{splitTitleTags(detail.title).tags.length > 0 && <span className="title-tags">{splitTitleTags(detail.title).tags.map((tag, index) => <span className="title-tag" key={tag + index}>{tag}</span>)}</span>}<SourceLink url={detail.source_url} /></div>
             <div className="inbox-detail-status"><p className="inbox-stage"><Clock3 size={16} />{detail.stage}</p><Steps work={detail} /></div>
             {detail.error && <ErrorBox error={detail.error} />}{detail.next_retry_at && <span className="inbox-chip subtle">下次重试 {when(detail.next_retry_at)}</span>}
-            <div className="inbox-knowledge-heading"><span className="inbox-step-tile mint"><BookOpen size={18} /></span><div><span className="inbox-kicker">KNOWLEDGE</span><h2>已学到的知识</h2></div><span className="inbox-chip subtle">{detail.knowledge.length} 条</span></div>
+            <div className="inbox-knowledge-heading"><span className="inbox-step-tile mint"><BookOpen size={18} /></span><div><h2>已学到的知识</h2></div><span className="inbox-chip subtle">{detail.knowledge.length} 条</span></div>
             {detail.knowledge.length ? detail.knowledge.map(item => <article className="inbox-knowledge" key={item.id}><span className={`inbox-chip ${item.claim_kind === 'inference' ? 'lavender' : 'mint'}`}>{item.claim_kind === 'inference' ? 'AI 推论' : '原文观点'}</span><h3>{item.title}</h3><p>{item.summary}</p><details><summary>查看原文依据</summary><blockquote>{item.evidence}</blockquote></details></article>)
               : <Empty title={detail.error ? '学习暂未完成' : '等待知识入库'}>处理完成后，知识会自动出现在这里。</Empty>}
           </article>}</> : !data ? <Skeleton /> : !data.items.length ? <Empty title="还没有提交作品">先复制一条抖音链接，回到“提交链接”发送。</Empty> : <><div className="inbox-work-list">{data.items.map(work => <InboxWorkRow key={work.submission_id} work={work} onOpen={() => { setSelected(work.id); setDetail(null) }} />)}</div>

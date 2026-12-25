@@ -13,7 +13,7 @@ type Board = { board_id: string; name: string; note_count: number | null }
 
 export function XhsFavoritesPanel() {
   const status = useData<Status>('/xhs/favorites/status', 5000)
-  const [busy, setBusy] = useState(''), [error, setError] = useState(''), [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(''), [error, setError] = useState(''), [message, setMessage] = useState(''), [loginHint, setLoginHint] = useState('')
   const [verified, setVerified] = useState<Session | null>(null)
   const [boards, setBoards] = useState<Board[] | null>(null)
   const data = status.data
@@ -39,6 +39,13 @@ export function XhsFavoritesPanel() {
       setBoards(result.items)
     })
   }
+  async function login() {
+    await run('login', async () => {
+      const result = await post<{ message: string }>('/platforms/xiaohongshu/login', {})
+      setLoginHint(result.message)
+      setTimeout(() => { status.reload() }, 2000)
+    })
+  }
   async function verify() {
     await run('verify', async () => {
       setVerified(await api<Session>('/xhs/favorites/status?verify=true'))
@@ -60,17 +67,20 @@ export function XhsFavoritesPanel() {
     <span className="sync-platform-icon xhs" aria-hidden="true"><PlatformIcon platform="xiaohongshu" size={22} /></span>
     <b className="sync-name">小红书收藏</b>
     <span className="sync-status" data-state={sessionState}>{sessionText}</span>
-    {!session?.session_exists && session && <details className="sync-help"><summary>如何登录</summary><code>node scripts/xhs-login.cjs msedge</code></details>}
     <div className="sync-controls">
-      {session?.session_exists && <button className="button small" disabled={busy !== ''} onClick={() => void verify()}>{busy === 'verify' ? '检查中…' : '验证'}</button>}
-      <button className="button small" aria-expanded={Boolean(boards)} disabled={busy !== ''} onClick={() => void loadBoards()}>{busy === 'boards' ? '读取中…' : '收藏专辑'}</button>
-      <button className="button small accent-button" disabled={busy !== ''} onClick={() => void sync('favorites')}>{busy === 'favorites' ? '排队中…' : '同步我的收藏'}</button>
-      {auto && <span className="sync-auto">
-        <span>自动拆解</span>
-        <button type="button" className="switch" aria-label={auto.enabled ? '关闭自动拆解' : '开启自动拆解'} aria-pressed={auto.enabled} disabled={busy !== '' || !auto.env_enabled} onClick={() => void toggleAuto()}><span className="switch-thumb" /></button>
-        {!auto.env_enabled && <span className="muted">需在 .env 开启</span>}
-      </span>}
+      {!session?.session_exists
+        ? <button type="button" className="button small accent-button" disabled={busy !== ''} onClick={() => void login()}>{busy === 'login' ? '正在打开…' : loginHint ? '等待登录…' : '登录小红书'}</button>
+        : <>
+          <button className="button small" disabled={busy !== ''} onClick={() => void verify()}>{busy === 'verify' ? '检查中…' : '验证'}</button>
+          <button className="button small" aria-expanded={Boolean(boards)} disabled={busy !== ''} onClick={() => void loadBoards()}>{busy === 'boards' ? '读取中…' : '收藏专辑'}</button>
+          <button className="button small accent-button" disabled={busy !== ''} onClick={() => void sync('favorites')}>{busy === 'favorites' ? '排队中…' : '同步我的收藏'}</button>
+          {auto?.env_enabled && <span className="sync-auto">
+            <span>自动拆解</span>
+            <button type="button" className="switch" aria-label={auto.enabled ? '关闭自动拆解' : '开启自动拆解'} aria-pressed={auto.enabled} disabled={busy !== ''} onClick={() => void toggleAuto()}><span className="switch-thumb" /></button>
+          </span>}
+        </>}
     </div>
+    {loginHint && !session?.session_exists && <span className="sync-message" role="status">{loginHint}</span>}
     {auto && collections.length > 0 && <div className="sync-stats">{collections.map(item => <span className="sync-collection" key={item.creator_id}>
       {item.kind === 'board' && <b>{item.display_name}</b>}
       <span>作品 {item.work_count}</span>

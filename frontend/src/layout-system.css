@@ -513,3 +513,178 @@ body { font-size: var(--type-body); line-height: 1.57; -webkit-font-smoothing: a
 @media (max-width: 420px) {
   .app-shell.v2 .overview-kpi .kpi-label { white-space: normal; }
 }
+
+/* ==========================================================================
+   Unified page shell (2026-12-26)
+   Every left-nav section shares one vertical rhythm on desktop:
+   title row 68-108 · tabs/toolbar row 132-172 · first content block at 196.
+   ========================================================================== */
+html { scrollbar-gutter: stable; }
+.app-shell.v2 .visual-page,
+.app-shell.v2 .overview-page { display: flex; flex-direction: column; gap: 24px; }
+.app-shell.v2 .visual-page > *,
+.app-shell.v2 .overview-page > *,
+.app-shell.v2 .inbox-page > .inbox-main > * { margin-top: 0; margin-bottom: 0; }
+.app-shell.v2 .page-title { height: 40px; min-height: 40px; margin: 0; padding: 0; align-items: center; gap: 16px; }
+.app-shell.v2 .page-title-copy { display: flex; align-items: center; min-height: 40px; min-width: 0; gap: 0; }
+.app-shell.v2 .page-title h1,
+.app-shell.v2 .works-page .page-title h1,
+.app-shell.v2 .inbox-page .inbox-title h1 {
+  margin: 0; font: var(--type-title); line-height: 40px; letter-spacing: -0.02em; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.app-shell.v2 .page-title > .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.app-shell.v2 .page-title > .actions .button { min-height: 36px; }
+
+/* Row 2: one tab style everywhere (underline) */
+.app-shell.v2 .section-tabs,
+.app-shell.v2 .visual-page .tabs.page-tabs,
+.app-shell.v2 .visual-page .tabs.primary-tabs.visual-tabs.page-tabs,
+.app-shell.v2 .inbox-page .inbox-tabs {
+  display: inline-flex; flex-wrap: nowrap; align-items: stretch; gap: 24px; width: fit-content; max-width: 100%;
+  height: 40px; min-height: 40px; margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--separator); border-radius: 0;
+  background: transparent; box-shadow: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+}
+.app-shell.v2 .section-tabs::-webkit-scrollbar,
+.app-shell.v2 .visual-page .tabs.page-tabs::-webkit-scrollbar,
+.app-shell.v2 .inbox-page .inbox-tabs::-webkit-scrollbar { display: none; }
+.app-shell.v2 .section-tabs a,
+.app-shell.v2 .visual-page .tabs.page-tabs button,
+.app-shell.v2 .visual-page .tabs.primary-tabs.visual-tabs.page-tabs button,
+.app-shell.v2 .inbox-page .inbox-tabs button {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; flex: none;
+  height: 39px; min-height: 39px; margin: 0; padding: 0 2px; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none; color: var(--muted);
+  font-family: var(--font-ui); font-size: 13px; line-height: 18px; font-weight: var(--weight-semibold); white-space: nowrap;
+  transition: color 140ms ease;
+}
+.app-shell.v2 .section-tabs a:hover,
+.app-shell.v2 .visual-page .tabs.page-tabs button:hover,
+.app-shell.v2 .inbox-page .inbox-tabs button:hover { background: transparent; color: var(--ink); }
+.app-shell.v2 .section-tabs a.selected,
+.app-shell.v2 .visual-page .tabs.page-tabs button.selected,
+.app-shell.v2 .visual-page .tabs.primary-tabs.visual-tabs.page-tabs button.selected,
+.app-shell.v2 .inbox-page .inbox-tabs button[aria-selected="true"] { background: transparent; color: var(--accent-strong); box-shadow: none; font-weight: var(--weight-semibold); }
+.app-shell.v2 .section-tabs a.selected::after,
+.app-shell.v2 .visual-page .tabs.page-tabs button.selected::after,
+.app-shell.v2 .visual-page .tabs.primary-tabs.visual-tabs.page-tabs button.selected::after,
+.app-shell.v2 .inbox-page .inbox-tabs button[aria-selected="true"]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+.app-shell.v2 .inbox-page .inbox-tabs .inbox-tab-count { background: var(--surface); }
+
+/* Inbox: page-title and tabs sit in the same rhythm as every other page */
+.app-shell.v2 .inbox-page > .inbox-main { display: flex; flex-direction: column; gap: 24px; }
+.app-shell.v2 .inbox-page .inbox-title { height: 40px; min-height: 40px; margin: 0; padding: 0; }
+
+/* Learning: the task selector is the row-2 toolbar (40px) so content still starts at 196 */
+.app-shell.v2 .learning-page > .learning-toolbar { height: 40px; min-height: 40px; margin: 0; padding: 0; align-items: center; justify-content: flex-start; }
+.app-shell.v2 .learning-page > .learning-toolbar > label { height: 40px; }
+
+/* Knowledge: related-search action sits in the toolbar instead of a meta row */
+.app-shell.v2 .knowledge-page .knowledge-related { flex: none; min-height: 42px; height: 42px; }
+.app-shell.v2 .knowledge-page .result-meta { display: none; }
+
+/* ---------- Platform authorization (overview guide, dialog, settings) ---------- */
+.app-shell.v2 .overview-page .auth-guide { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; }
+.app-shell.v2 .auth-guide-head { display: flex; align-items: center; gap: 10px; }
+.app-shell.v2 .auth-guide-head h2 { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--ink); }
+.app-shell.v2 .auth-guide-head .badge { margin-left: auto; }
+.app-shell.v2 .auth-guide-list { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.app-shell.v2 .auth-guide-row { display: flex; align-items: center; gap: 10px; min-height: 36px; flex: 1 1 320px; min-width: 0; }
+.app-shell.v2 .auth-guide-row b { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.app-shell.v2 .auth-guide-ico { display: inline-grid; place-items: center; width: 20px; height: 20px; color: var(--accent-strong); }
+.app-shell.v2 .auth-guide-action { margin-left: auto; }
+.app-shell.v2 .auth-guide-message { margin: 0; font-size: 13px; line-height: 20px; color: var(--muted); }
+.app-shell.v2 .overview-page .auth-guide .sync-status,
+.app-shell.v2 .settings-page .platform-cli-row .sync-status {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; background: var(--surface);
+  font-size: 12px; line-height: 18px; font-weight: 500; color: var(--muted); white-space: nowrap;
+}
+.app-shell.v2 .overview-page .auth-guide .sync-status::before,
+.app-shell.v2 .settings-page .platform-cli-row .sync-status::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.85; }
+.app-shell.v2 .overview-page .auth-guide .sync-status[data-state="ok"],
+.app-shell.v2 .settings-page .platform-cli-row .sync-status[data-state="ok"] { background: var(--success-bg); color: var(--success); }
+.app-shell.v2 .overview-page .auth-guide .sync-status[data-state="warn"],
+.app-shell.v2 .settings-page .platform-cli-row .sync-status[data-state="warn"] { background: var(--warning-bg); color: var(--warning); }
+.app-shell.v2 .settings-page .platform-cli-row { align-items: center; padding-top: 12px; border-top: 1px solid var(--separator); }
+.app-shell.v2 .settings-page .platform-cli-label { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; line-height: 18px; color: var(--muted); white-space: nowrap; }
+.auth-dialog { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 6px 20px 18px; }
+.auth-dialog-qr { width: 236px; height: 236px; display: grid; place-items: center; border-radius: 16px; background: #fff; box-shadow: var(--shadow-card); }
+.auth-dialog-qr img { display: block; width: 220px; height: 220px; border-radius: 10px; }
+.auth-qr-placeholder { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px; color: var(--muted); font-size: 13px; line-height: 19px; text-align: center; }
+.auth-dialog-guide { margin: 0; font-size: 13px; line-height: 20px; color: var(--muted); text-align: center; }
+.auth-dialog-status { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--success); }
+.auth-dialog .modal-actions { width: 100%; justify-content: center; }
+.auth-dialog .error { width: 100%; }
+
+/* ---------- Page shell responsive ---------- */
+@media (max-width: 599px) {
+  .app-shell.v2 .page-title { height: auto; min-height: 40px; flex-wrap: wrap; row-gap: 10px; }
+  .app-shell.v2 .page-title h1,
+  .app-shell.v2 .works-page .page-title h1,
+  .app-shell.v2 .inbox-page .inbox-title h1 { font: var(--type-title-compact); line-height: 36px; }
+  .app-shell.v2 .page-title-copy,
+  .app-shell.v2 .inbox-page .inbox-title { height: auto; min-height: 36px; }
+  .app-shell.v2 .page-title > .actions { margin-left: 0; }
+  .app-shell.v2 .section-tabs,
+  .app-shell.v2 .visual-page .tabs.page-tabs,
+  .app-shell.v2 .visual-page .tabs.primary-tabs.visual-tabs.page-tabs,
+  .app-shell.v2 .inbox-page .inbox-tabs { gap: 20px; }
+  .app-shell.v2 .auth-guide-row { flex-basis: 100%; }
+  .app-shell.v2 .auth-guide-action { margin-left: 0; }
+}
+
+/* ==========================================================================
+   Detail headers (2026-12-26): cover shows only the image.
+   Platform is a single icon in the meta line; creator/state stay in the list row.
+   ========================================================================== */
+.app-shell.v2 .work-viewer-platform { display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--muted); }
+.app-shell.v2 .hook-detail-hero .hook-hero-link-float { position: absolute; z-index: 3; top: 18px; right: 26px; }
+.app-shell.v2 .hook-detail-meta { display: flex; align-items: center; gap: 8px; margin-top: -6px; padding: 0 24px; font-size: 13px; line-height: 18px; color: var(--muted); }
+.app-shell.v2 .hook-detail-meta span:not(.work-viewer-platform) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 850px) {
+  .app-shell.v2 .hook-detail-hero .hook-hero-link-float { top: 16px; right: 20px; }
+  .app-shell.v2 .hook-detail-meta { padding: 0 20px; }
+}
+@media (max-width: 599px) {
+  .app-shell.v2 .hook-detail-hero .hook-hero-link-float { right: 18px; }
+  .app-shell.v2 .hook-detail-meta { padding: 0 18px; }
+}
+
+/* ==========================================================================
+   Library top (2026-12-26): learning progress + collapsible task queue
+   ========================================================================== */
+.app-shell.v2 .learning-queue-panel { padding: 0; overflow: hidden; }
+.app-shell.v2 .learning-queue-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 20px 10px; }
+.app-shell.v2 .learning-queue-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; min-width: 0; }
+.app-shell.v2 .learning-queue-panel .queue-kicker { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.app-shell.v2 .learning-queue-panel .queue-kicker svg { color: var(--accent-strong); }
+.app-shell.v2 .learning-queue-panel .queue-stat { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.app-shell.v2 .learning-queue-panel .queue-stat small { font-size: 12px; line-height: 18px; color: var(--muted); }
+.app-shell.v2 .learning-queue-panel .queue-stat b { font-family: var(--font-display); font-size: 17px; line-height: 22px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.app-shell.v2 .learning-queue-panel .queue-stat b i { font-style: normal; font-size: 12px; line-height: 18px; font-weight: 500; color: var(--muted); }
+.app-shell.v2 .learning-queue-controls { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.app-shell.v2 .learning-queue-controls label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; color: var(--muted); white-space: nowrap; }
+.app-shell.v2 .learning-queue-controls select { min-height: 34px; height: 34px; padding: 0 26px 0 10px; font-size: 13px; }
+.app-shell.v2 .learning-queue-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 0 20px 12px; }
+.app-shell.v2 .learning-queue-panel .queue-switch { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.app-shell.v2 .learning-queue-panel .queue-switch-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--surface); color: var(--muted); font-family: var(--font-ui); font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+.app-shell.v2 .learning-queue-panel .queue-switch-btn:hover { background: var(--fill-strong); color: var(--ink); }
+.app-shell.v2 .learning-queue-panel .queue-switch-btn.selected { background: var(--accent-soft-bg); color: var(--accent-strong); }
+.app-shell.v2 .learning-queue-panel .queue-switch-btn.is-warn { background: var(--warning-bg); color: var(--warning); }
+.app-shell.v2 .learning-queue-panel .queue-switch-btn.is-warn.selected { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--warning) 45%, transparent); }
+.app-shell.v2 .learning-queue-panel .learning-task-counts { margin-left: auto; }
+.app-shell.v2 .learning-queue-panel .queue-collapse { flex: none; }
+.app-shell.v2 .learning-queue-panel .learning-queue-body { border-top: 1px solid var(--separator); }
+.app-shell.v2 .learning-queue-panel .learning-task-list { padding: 2px 20px 0; }
+.app-shell.v2 .learning-queue-panel .learning-task-row { padding: 14px 0; }
+.app-shell.v2 .learning-queue-panel .learning-task-empty { padding: 24px 20px; }
+.app-shell.v2 .learning-queue-panel .pagination { margin: 0; padding: 8px 20px 12px; }
+.app-shell.v2 .learning-queue-panel .queue-loading { font-size: 13px; line-height: 20px; color: var(--muted); }
+@media (max-width: 599px) {
+  .app-shell.v2 .learning-queue-head { padding: 12px 14px 8px; }
+  .app-shell.v2 .learning-queue-bar { padding: 0 14px 10px; }
+  .app-shell.v2 .learning-queue-panel .learning-task-list { padding: 2px 14px 0; }
+  .app-shell.v2 .learning-queue-panel .pagination { padding: 8px 14px 12px; }
+  .app-shell.v2 .learning-queue-panel .learning-task-counts { margin-left: 0; }
+  .app-shell.v2 .learning-queue-controls { margin-left: 0; }
+}

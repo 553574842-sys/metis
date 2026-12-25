@@ -3,7 +3,7 @@ import { ChevronDown, Clapperboard, Copy, Flame, Lightbulb, Smile, Sparkles, Tag
 import { post } from './api'
 import { useData } from './hooks'
 import { ErrorBox, Status } from './components'
-import { InfoTip, PlatformIcon } from './visual'
+import { PlatformIcon } from './visual'
 
 type Adaptation = { xiaohongshu: { title: string; hook: string; body_tip: string; hashtags: string[] }; shipinhao: { hook: string; spoken_opening: string; caption_tip: string } }
 type Rewrite = { angle: string; hook_example: string; suitable_platforms: string[]; adaptations: Adaptation }
@@ -52,7 +52,6 @@ export function HookLabPanel({ workId, onChange }: { workId: string; onChange?: 
   return <section className="reflection-panel hook-lab-panel" aria-label="爆款拆解">
     <div className="section-header hook-panel-head"><h3><span className="hook-panel-icon"><Flame size={16} /></span>爆款拆解</h3>
       <div className="hook-panel-actions">
-        <InfoTip label="拆解说明">使用已配置 AI 的文字模型，会增加文字分析调用。未采集播放、点赞、评论、转发数据，不计算互动率；以下为内容结构层面的拆解与推论。</InfoTip>
         {item && <Status value={item.status} />}
         {item && output && <span className="hook-provider-chip" title={`${item.provider}${item.model ? ' · ' + item.model : ''}`}>{item.provider === 'mock' ? 'Mock' : 'AI'}</span>}
         {canStart && <button className="button small primary" disabled={busy} onClick={() => void start()}>{busy ? '正在排队…' : item?.source_stale ? '按当前解析重新拆解' : item ? '重新拆解' : '开始爆款拆解'}</button>}

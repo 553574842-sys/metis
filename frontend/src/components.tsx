@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowUpRight, FileSearch, X, AlertCircle, Info } from 'lucide-react'
+import { ArrowUpRight, FileSearch, X, AlertCircle } from 'lucide-react'
 import { sourceName, stateName } from './api'
 import type { Evidence } from './api'
 import { Avatar, PlatformIcon } from './visual'
@@ -15,10 +15,8 @@ export function SourceLink({ url, mode }: { url: string; mode?: string }) {
 export function Empty({ title, children }: { title: string; children?: ReactNode }) { return <div className="empty"><FileSearch size={32} strokeWidth={1.4} /><h3>{title}</h3><div className="muted">{children}</div></div> }
 export function ErrorBox({ error }: { error: string }) { return error ? <div className="error" role="alert"><AlertCircle size={17} />{error}</div> : null }
 export function Skeleton() { return <div className="skeleton" role="status" aria-label="正在加载"><span /><span /><span /><span /></div> }
-export function PageTitle({ title, description, action }: { title: string; description: string; action?: ReactNode }) {
-  return <div className="page-title"><div className="page-title-copy"><h1>{title}</h1>
-    <details className="page-help"><summary aria-label={`${title}说明`}><Info size={17} /></summary><p>{description}</p></details>
-  </div>{action}</div>
+export function PageTitle({ title, action }: { title: string; action?: ReactNode }) {
+  return <div className="page-title"><div className="page-title-copy"><h1>{title}</h1></div>{action}</div>
 }
 export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
