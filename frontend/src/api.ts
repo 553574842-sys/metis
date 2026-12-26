@@ -9,7 +9,7 @@ export type Alert = { id: string; severity: string; message: string; category: s
 export type DailyReport = { id: string; report_date: string; revision: number; status: string; generated_at: string; partial_reason: string | null; content_zh: { summary_zh: string; highlights: Evidence[]; work_count: number; knowledge_count: number; relation_count: number; topics: string[]; contains_mock: boolean } }
 export type Asset = { id: string; asset_type: string; source_order: number; url: string }
 export type Segment = { id: string; segment_type: string; raw_text: string; zh_text: string; start_ms: number | null; image_asset_id: string | null }
-export type WorkDetail = Work & { text_sources?: { id: string; source: string; raw_text: string; fetched_at: string; error_code?: string; quality: { warnings?: string[] } }[]; assets: Asset[]; segments: Segment[]; jobs: Job[]; temporary_video_present: boolean; analysis: { provider: string; output: { summary_zh: string; creator_thoughts: string[]; expression_style: string[]; action_steps: string[]; limitations: string[] } } | null; knowledge_items: { id: string; title: string; content_zh: string; content_original: string; claim_kind: string }[] }
+export type WorkDetail = Work & { skill_review?: SkillReview | null; skills?: VideoSkill[]; text_sources?: { id: string; source: string; raw_text: string; fetched_at: string; error_code?: string; quality: { warnings?: string[] } }[]; assets: Asset[]; segments: Segment[]; jobs: Job[]; temporary_video_present: boolean; analysis: { provider: string; output: { summary_zh: string; creator_thoughts: string[]; expression_style: string[]; action_steps: string[]; limitations: string[] } } | null; knowledge_items: { id: string; title: string; content_zh: string; content_original: string; claim_kind: string }[] }
 export type Answer = { answer_zh: string; status: string; citations: Evidence[]; limitations: string[] }
 export type Overview = { creator_count: number; tracking_count: number; work_count: number; knowledge_count: number; today_knowledge_count: number; states: Record<string, number>; unread_alerts: number; today: string; mode: string; recent_knowledge: Evidence[]; recent_works: Work[] }
 export type Relation = { id: string; source_title: string; target_title: string; relation_type: string; source_url: string; target_url: string; evidence: { reason: string; claim_kind: string; source_excerpt: string; target_excerpt: string } }
@@ -17,11 +17,36 @@ export type Health = { task_mode: string; ai: { provider: string; status: string
 export type Storage = { free_bytes: number; total_bytes: number; permanent_bytes: number; asset_count: number; pending_video_cleanup: number; backup_configured: boolean }
 export type Adapter = { platform: string; mode: string; real_status: string; capabilities: Record<string, string>; message: string }
 
+export type SkillReview = { action:string; category?:string; reason:string; distinctive?:string; target_title?:string }
+export type SkillTrial = { request:string; output:string; baseline:string; report: { model?:string; judge?:string; same_model?:boolean; failure_stage?:string; label?:string; attempts?: {round:number;reason:string}[]; passed:boolean; verdict:{reason:string}; control:{reason:string} } }
+export type VideoSkill = {
+  status: 'verified' | 'pending' | 'unsupported' | 'reference'
+  proof?: { width: number; height: number; fps: number; frames: number; seconds: number; images: number; sha256: string } | null
+  procedure?: { kind_label?:string; last_evaluation?: SkillTrial['report']; executor: string; inputs: string; deliverable: string; checks: string[]; fallback: string; step_sources: string[] } | null
+  id: string
+  title: string
+  summary: string
+  use_when: string
+  tags: string[]
+  steps: string[]
+  origin: 'ai' | 'extracted'
+  work_id: string
+  work_title: string
+  creator: string
+  platform: string
+  source_mode: string
+  evidence: { id: string; title: string; quote: string }[]
+}
+
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); this.name = 'ApiError' }
 }
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  return (await apiResponse(path, options)).json()
+}
+
+export async function apiResponse(path: string, options: RequestInit = {}): Promise<Response> {
   const csrf = document.cookie.split('; ').find(x => x.startsWith('atlas_csrf='))?.split('=')[1] ?? ''
   const headers = new Headers(options.headers)
   if (!(options.body instanceof FormData)) headers.set('Content-Type', 'application/json')
@@ -30,9 +55,9 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   if (!response.ok) {
     const data = await response.json().catch(() => ({}))
     if (response.status === 401 && !path.startsWith('/auth') && !path.startsWith('/account')) { clearDataCache(); window.dispatchEvent(new Event('atlas:unauthorized')) }
-    throw new ApiError(data.error?.message ?? `请求失败（${response.status}）`, response.status)
+    throw new ApiError(data.error?.message ?? (typeof data.detail === 'string' ? data.detail : undefined) ?? `请求失败（${response.status}）`, response.status)
   }
-  return response.json()
+  return response
 }
 
 export function post<T>(path: string, body?: unknown) { return api<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) }) }

@@ -12,6 +12,7 @@ import './redesign.css'
 import './visual.css'
 import './pages-visual.css'
 import './layout-system.css'
+import './skills.css'
 
 applyTheme(resolveInitialTheme())
 

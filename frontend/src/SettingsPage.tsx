@@ -9,7 +9,13 @@ import { SectionTabs } from './SectionTabs'
 import { DouyinAuthDialog, douyinCliStatusLabel } from './PlatformAuth'
 import type { DouyinCliState } from './PlatformAuth'
 
+type SkillStage = 'generation' | 'execution' | 'review'
+type SkillStageConfig = {mode: 'inherit' | 'local' | 'compatible'; base_url?:string; model?:string; api_key?:string; api_key_set?:boolean}
+type SkillStages = Partial<Record<SkillStage,SkillStageConfig>>
+const skillStages: [SkillStage,string][] = [['generation','判断与生成'],['execution','独立执行'],['review','质量评审']]
+
 type AiSettings = {
+  skill_models?: SkillStages
   provider: string
   base_url: string
   text_model: string
@@ -76,6 +82,7 @@ function presetFor(settings: AiSettings): string {
 }
 
 type FormState = {
+  skill_models: SkillStages
   preset: string
   provider: string
   base_url: string
@@ -100,7 +107,7 @@ type FormState = {
 
 function formFrom(settings: AiSettings): FormState {
   return {
-    preset: presetFor(settings), provider: settings.provider, base_url: settings.base_url,
+    skill_models: settings.skill_models ?? {}, preset: presetFor(settings), provider: settings.provider, base_url: settings.base_url,
     api_key: '', text_model: settings.text_model, vision_model: settings.vision_model, asr_model: settings.asr_model,
     embedding_model: settings.embedding_model, embedding_base_url: settings.embedding_base_url, embedding_api_key: '',
     embedding_provider: settings.embedding_provider, embedding_dimension: settings.embedding_dimension,
@@ -113,7 +120,7 @@ function formFrom(settings: AiSettings): FormState {
 
 function payloadFrom(form: FormState) {
   return {
-    provider: form.provider, base_url: form.base_url, api_key: form.api_key,
+    skill_models: form.skill_models, provider: form.provider, base_url: form.base_url, api_key: form.api_key,
     text_model: form.text_model, vision_model: form.vision_model, asr_model: form.asr_model,
     embedding_model: form.embedding_model, embedding_base_url: form.embedding_base_url,
     embedding_api_key: form.embedding_api_key, embedding_provider: form.embedding_provider,
@@ -211,6 +218,28 @@ function AiSettingsPanel() {
             <label className="settings-check"><input type="checkbox" checked={form.cloud_calls_enabled} onChange={e => update({ cloud_calls_enabled: e.target.checked })} />启用云端 AI 调用（会产生服务商费用）</label>
           </details>
         </>}
+        {form.provider !== 'mock' && <details>
+          <summary>Skill 分阶段模型</summary>
+          <p>视频理解沿用上方配置。以下阶段可单独指定服务。远程接口需要启用云端调用，会发送对应阶段的材料并可能产生费用。执行和评审使用同一模型时，合格结果仍需复核。</p>
+          {skillStages.map(([role,label])=>{
+            const row: SkillStageConfig = current.skill_models[role] ?? {mode:'inherit'}
+            const change=(next:SkillStageConfig)=>update({skill_models:{...current.skill_models,[role]:next}})
+            return <fieldset key={role} style={{minWidth:0,border:'0',padding:'12px 0'}}>
+              <legend>{label}</legend>
+              <div className="form-grid">
+                <label>模型来源<select aria-label={label+'模型来源'} value={row.mode} onChange={e=>change({mode:e.target.value as SkillStageConfig['mode']})}>
+                  <option value="inherit">沿用内容理解的文本模型</option><option value="local">本机 Ollama</option><option value="compatible">兼容 Chat Completions 的 API</option>
+                </select></label>
+                {row.mode!=='inherit' && <label>模型名称<input required aria-label={label+'模型名称'} value={row.model??''} onChange={e=>change({...row,model:e.target.value})}/></label>}
+              </div>
+              {row.mode!=='inherit' && <div className="form-grid">
+                <label>接口地址<input aria-label={label+'接口地址'} required type="url" placeholder={row.mode==='local'?'http://127.0.0.1:11434':'https://…/v1'} value={row.base_url??''} onChange={e=>change({...row,base_url:e.target.value,api_key:'',api_key_set:false})}/></label>
+                {row.mode==='compatible' && <label>专用密钥<input aria-label={label+'专用密钥'} type="password" autoComplete="off" value={row.api_key??''} placeholder={row.api_key_set?'已保存，留空沿用':'远程服务必填'} onChange={e=>change({...row,api_key:e.target.value})}/></label>}
+              </div>}
+            </fieldset>
+          })}
+          <p>切回沿用并保存会清除对应的独立配置。下方连接测试仅检查主模型。</p>
+        </details>}
         <div className="actions settings-actions">
           <button type="button" className="button" disabled={Boolean(busy)} onClick={() => void runTest()}><PlugZap size={15} />{busy === 'test' ? '测试中…' : '测试连接'}</button>
           <button className="button primary" disabled={Boolean(busy)}><Save size={15} />{busy === 'save' ? '保存中…' : '保存设置'}</button>

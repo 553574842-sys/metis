@@ -70,7 +70,7 @@ def failure(db, job, error):
     if job.payload.get('batch_id'):
         from .night_batch import on_failure
         on_failure(db, job, error)
-    if job.work_id and job.job_type not in {'brain_sync', 'reflect', 'hook_lab'}:
+    if job.work_id and job.job_type not in {'brain_sync', 'reflect', 'hook_lab', 'skill_review'}:
         work = db.get(Work, job.work_id)
         if job.job_type != 'cleanup' and work.processing_state != 'completed':
             work.processing_state = 'failed_retryable'
@@ -145,7 +145,7 @@ def recover(db):
         job.state, job.lease_token = 'queued', None
         job.next_retry_at = now()
         job.updated_at = now()
-        if job.work_id and job.job_type not in {'brain_sync', 'reflect', 'hook_lab'}:
+        if job.work_id and job.job_type not in {'brain_sync', 'reflect', 'hook_lab', 'skill_review'}:
             work = db.get(Work, job.work_id)
             if work.processing_state in {'capturing', 'analyzing'}:
                 work.processing_state = 'pending_analysis' if job.job_type == 'analyze' else 'pending_capture'

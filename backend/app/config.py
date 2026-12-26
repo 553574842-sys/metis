@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     redis_url: str = 'redis://localhost:6379/0'
     task_mode: str = 'local'
+    skill_models: dict = Field(default_factory=dict)
     ai_provider: str = 'mock'
     ai_api_key: str = ''
     ai_base_url: str = 'https://api.openai.com/v1'

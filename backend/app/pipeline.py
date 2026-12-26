@@ -317,12 +317,19 @@ def analyze(db, job):
               'background_audio_note': context.get('background_audio_note', ''),
               'reanalysis_limit': '本次没有可用原视频，仅使用输入中实际提供的标题、正文、转写、原图或关键帧。'
               '不得根据原视频缺失推断其曾被下载、删除或清理；声画片段为空时明确未验证视频内容。' if not work.temporary_video else ''}
-    output = validate_output(provider.extract_knowledge(source), source)
+    extracted = provider.extract_knowledge(source)
+    drafts, assessment = [], None
+    if isinstance(extracted, dict) and work.content_type == 'video':
+        extracted = extracted.copy()
+        assessment = extracted.pop('assessment', None)
+        drafts = extracted.pop('skills', [])
+    output = validate_output(extracted, source)
     vectors = provider.embed_texts([x.title + '\n' + x.content_zh for x in output.knowledge_items])
     if len(vectors) != len(output.knowledge_items) or any(len(v) != settings.ai_embedding_dimension for v in vectors):
         raise ProcessingError('AI_EMBEDDING_INVALID', '知识索引向量数量或维度不匹配。')
     assert_owner(db, job)
     refs = {}
+    skill_evidence = {}
     for kind, segments in [('transcript', output.transcript_segments), ('ocr', output.ocr_segments), ('visual', output.visual_segments)]:
         for order, entry in enumerate(segments):
             value = entry.model_dump()
@@ -334,11 +341,15 @@ def analyze(db, job):
             db.add(row)
             db.flush()
             refs[f'{kind}:{order}'] = row.id
+            if kind != 'visual':
+                skill_evidence[row.id] = raw
     for kind, text in [('body', work.body_text), ('title', work.title)] + ([('official_text', text_source.raw_text)] if text_source else []):
         row = Segment(work_id=work.id, analysis_id=run.id, segment_type=kind, raw_text=text, zh_text=text, sequence_no=0)
         db.add(row)
         db.flush()
         refs[f'{kind}:0'] = row.id
+        if kind != 'title':
+            skill_evidence[row.id] = text
     items = []
     for item, vector in zip(output.knowledge_items, vectors):
         row = Knowledge(work_id=work.id, analysis_id=run.id, item_type=item.type, title=item.title, content_zh=item.content_zh,
@@ -349,6 +360,12 @@ def analyze(db, job):
         db.add(Embedding(knowledge_item_id=row.id, embedding_model=provider.embedding_model,
                          embedding_dimension=len(vector), embedding=vector))
         items.append(row)
+    if work.content_type == 'video':
+        if provider.name == 'local' or (settings.skill_models and provider.name != 'mock'):
+            enqueue(db, 'skills:'+run.id, 'skill_review', work.creator_id, work.id, {'run':run.id})
+        else:
+            from .skill_learning import record_embedded
+            record_embedded(db,run,items,skill_evidence,assessment,drafts,provider.name)
     run.output = output.model_dump()
     run.status = 'success'
     run.completed_at = now()
@@ -410,6 +427,9 @@ def execute_job(db, job):
         capture(db, job)
     elif job.job_type == 'analyze':
         analyze(db, job)
+    elif job.job_type == 'skill_review':
+        from .skill_learning import process_review
+        process_review(db,job)
     elif job.job_type == 'reflect':
         from .reflections import process
         process(db, job)

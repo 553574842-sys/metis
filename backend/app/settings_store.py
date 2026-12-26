@@ -19,6 +19,7 @@ from .config import ROOT, settings
 SETTINGS_FILE = ROOT / 'runtime' / 'settings.json'
 
 AI_FIELDS = (
+    'skill_models',
     'ai_provider', 'ai_base_url', 'ai_api_key', 'ai_text_model', 'ai_vision_model',
     'ai_asr_model', 'ai_embedding_model', 'ai_embedding_base_url', 'ai_embedding_api_key',
     'ai_embedding_provider', 'ai_embedding_dimension', 'cloud_calls_enabled',
@@ -42,6 +43,9 @@ def _load_file() -> dict:
 
 
 def _coerce(key: str, value):
+    if key == 'skill_models':
+        from .skill_models import merge_roles
+        return merge_roles(value, {})
     if key == 'ai_embedding_dimension':
         try:
             return max(1, min(2000, int(value)))
@@ -122,6 +126,8 @@ def ai_configured(provider: str | None = None) -> bool:
 def ai_view() -> dict:
     return {
         'provider': settings.ai_provider,
+        'skill_models': {role: dict(mode=row['mode'], base_url=row['base_url'], model=row['model'],
+                                    api_key_set=bool(row.get('api_key'))) for role,row in settings.skill_models.items()},
         'base_url': settings.ai_base_url,
         'text_model': settings.ai_text_model,
         'vision_model': settings.ai_vision_model,
@@ -160,6 +166,8 @@ def update_ai(payload: dict) -> dict:
     if not 1 <= dimension <= 2000:
         raise ProcessingError('AI_CONFIG_INVALID', '向量维度需在 1 到 2000 之间。', False)
 
+    from .skill_models import merge_roles
+    settings.skill_models = merge_roles(payload.get('skill_models',{}), settings.skill_models)
     settings.ai_provider = provider
     settings.ai_base_url = base_url
     settings.ai_embedding_provider = embedding_provider

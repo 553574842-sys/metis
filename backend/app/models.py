@@ -1,6 +1,6 @@
 from datetime import datetime
 from sqlalchemy import String, Text, JSON, Integer, BigInteger, Float, Boolean, DateTime, ForeignKey, UniqueConstraint, Index, text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from pgvector.sqlalchemy import Vector
 from .db import Base, Row, now
 
@@ -120,6 +120,34 @@ class Knowledge(Row, Base):
     confidence: Mapped[float] = mapped_column(Float)
     source_segment_ids: Mapped[list] = mapped_column(JSON)
     tokens: Mapped[str] = mapped_column(Text, default='')
+
+
+class SkillReview(Base):
+    __tablename__ = 'skill_reviews'
+    analysis_id: Mapped[str] = mapped_column(ForeignKey('analysis_runs.id', ondelete='CASCADE'), primary_key=True)
+    decision: Mapped[dict] = mapped_column(JSON)
+
+
+class Skill(Row, Base):
+    __tablename__ = 'skills'
+    analysis_id: Mapped[str] = mapped_column(ForeignKey('analysis_runs.id'), index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(Text)
+    summary: Mapped[str] = mapped_column(Text)
+    use_when: Mapped[str] = mapped_column(Text)
+    tags: Mapped[str] = mapped_column(Text)  # One normalized label per line, for exact cross-dialect filtering.
+    steps: Mapped[list] = mapped_column(JSON)
+    knowledge_ids: Mapped[list] = mapped_column(JSON)
+    origin: Mapped[str] = mapped_column(String(16))
+    procedure: Mapped["SkillProcedure | None"] = relationship(cascade='all, delete-orphan', lazy='selectin')
+    __table_args__ = (UniqueConstraint('analysis_id', 'position'),)
+
+
+class SkillProcedure(Base):
+    __tablename__ = 'skill_procedures'
+    skill_id: Mapped[str] = mapped_column(ForeignKey('skills.id', ondelete='CASCADE'), primary_key=True)
+    spec: Mapped[dict] = mapped_column(JSON)
+    proof: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
 
 
 class Embedding(Row, Base):

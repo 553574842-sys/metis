@@ -10,6 +10,7 @@ import { DouyinFavoritesPanel } from './DouyinFavoritesPanel'
 import { XhsFavoritesPanel } from './XhsFavoritesPanel'
 import { HookLabPanel } from './HookLabPanel'
 import { KnowledgeBrowser } from './KnowledgeBrowser'
+import { SkillLibrary, VideoSkills } from './Skills'
 import { CreatorLibrary } from './CreatorLibrary'
 import { pageNumber, usePageQuery } from './navigation'
 import { Badge, Status, Source, SourceLink, PageTitle, ErrorBox, Empty, Skeleton, Modal, EvidenceCard } from './components'
@@ -268,7 +269,8 @@ function CaptureWork({ onClose, onDone }: { onClose: () => void; onDone: (id: st
 function WorkViewer({ id, onClose }: { id: string; onClose: () => void }) {
   const { data, error, reload } = useData<WorkDetail>('/works/' + id, 3000)
   const [page, updatePage] = usePageQuery()
-  const tab = ['analysis', 'original', 'transcript', 'jobs'].includes(page.get('work_tab') || '') ? page.get('work_tab')! : 'analysis'
+  const video = data?.content_type === 'video'
+  const tab = ['analysis', 'original', 'transcript', 'jobs', ...(video ? ['skills'] : [])].includes(page.get('work_tab') || '') ? page.get('work_tab')! : 'analysis'
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false)
   const activeParse = data?.jobs.some(job => job.job_type === 'analyze' && ['queued', 'running', 'waiting'].includes(job.state))
   // 神经元脑图同步已在界面隐藏：作品的处理记录里不再列出 brain_sync 任务。
@@ -296,7 +298,8 @@ function WorkViewer({ id, onClose }: { id: string; onClose: () => void }) {
         </div>
       </div>
       {(data.text_sources?.length ?? 0) > 0 && <details className="detail-content visual-detail-block"><summary>文本来源与质量记录</summary>{data.text_sources?.map(source => <article key={source.id}><p>{source.source === 'douyin_cli' ? '官方文本' : source.source === 'local_asr' ? '本地转写' : '模型转写'} · {dateTime(source.fetched_at)} · {source.error_code ? `获取失败：${source.error_code}` : '已获取，未经逐句核对'}</p>{source.quality.warnings?.map(note => <p key={note}>{note}</p>)}{source.raw_text && <pre className="preserve">{source.raw_text}</pre>}</article>)}</details>}
-      <div className="tabs visual-tabs">{[['analysis', 'AI 分析'], ['original', '原文与媒体'], ['transcript', '转写与 OCR'], ['jobs', '处理记录']].map(([key, label]) => <button key={key} className={tab === key ? 'selected' : ''} onClick={() => updatePage({ work_tab: key })}>{label}</button>)}</div>
+      <div className="tabs visual-tabs">{[['analysis', 'AI 分析'], ...(video ? [['skills', 'Skill · ' + (data.skills?.length ?? 0)]] : []), ['original', '原文与媒体'], ['transcript', '转写与 OCR'], ['jobs', '处理记录']].map(([key, label]) => <button key={key} className={tab === key ? 'selected' : ''} onClick={() => updatePage({ work_tab: key })}>{label}</button>)}</div>
+      {tab === 'skills' && <VideoSkills workId={id} review={data.skill_review} reload={reload} items={data.skills ?? []} analyzed={!!data.analysis} />}
       {tab === 'analysis' && <div className="detail-content visual-detail-content">
         {data.analysis ? <>
           <div className="meta"><Badge tone={data.analysis.provider === 'mock' ? 'mock' : 'subtle'}>{data.analysis.provider === 'mock' ? 'Mock 解析' : '云端解析'}</Badge></div>
@@ -379,7 +382,19 @@ const savedAnswers = new Map<string, Answer>()
 
 export function KnowledgePage() {
   const [params, updatePage] = usePageQuery()
-  const tab = ['search', 'ask', 'compare', 'relations'].includes(params.get('tab') || '') ? params.get('tab')! : 'search'
+  const tabs = [['search', '知识检索', Search], ['ask', 'AI 问答', MessageSquare], ['compare', '观点比较', Scale], ['relations', '知识关联', Network], ['skills', 'Skill 库', Layers]] as const
+  const tab = tabs.find(([key]) => key === params.get('tab'))?.[0] ?? 'search'
+  return <div className="visual-page knowledge-page">
+    <PageTitle title="AI 知识中心" />
+    <div className="tabs primary-tabs visual-tabs page-tabs" role="tablist" aria-label="知识功能">
+      {tabs.map(([key, label, Icon]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'selected' : ''} onClick={() => updatePage({ tab: key })}><Icon size={15} />{label}</button>)}
+    </div>
+    {tab === 'skills' ? <SkillLibrary /> : <KnowledgeContent tab={tab} />}
+  </div>
+}
+
+function KnowledgeContent({ tab }: { tab: string }) {
+  const [params, updatePage] = usePageQuery()
   const query = params.get('q') || '', platform = params.get('platform') || '', creator = params.get('creator') || ''
   const from = params.get('from') || '', to = params.get('to') || '', selected = (params.get('compare') || '').split(',').filter(Boolean)
   const tag = params.get('tag') || '', sort = ['newest', 'oldest'].includes(params.get('sort') || '') ? params.get('sort')! : 'relevance'
@@ -418,12 +433,7 @@ export function KnowledgePage() {
       if (currentAnswerKey.current === key) setBusy(false)
     }
   }
-  const tabs = [['search', '知识检索', Search], ['ask', 'AI 问答', MessageSquare], ['compare', '观点比较', Scale], ['relations', '知识关联', Network]] as const
-  return <div className="visual-page knowledge-page">
-    <PageTitle title="AI 知识中心" />
-    <div className="tabs primary-tabs visual-tabs page-tabs" role="tablist" aria-label="知识功能">
-      {tabs.map(([key, label, Icon]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? 'selected' : ''} onClick={() => updatePage({ tab: key })}><Icon size={15} />{label}</button>)}
-    </div>
+  return <>
     <ErrorBox error={error || knowledge.error || tagCatalog.error} />
     {tab !== 'relations' && <div className="knowledge-toolbar">
       {tab === 'search' && <form className="knowledge-search visual-search" onSubmit={e => {
@@ -481,7 +491,7 @@ export function KnowledgePage() {
         <details><summary>查看双方原文</summary><div className="relation-excerpts"><blockquote>{x.evidence.source_excerpt}</blockquote><blockquote>{x.evidence.target_excerpt}</blockquote></div></details>
       </article>)}</div>}
     </section>}
-  </div>
+  </>
 }
 
 function TagIcon() { return <span className="control-icon" aria-hidden="true"><BookOpen size={14} /></span> }

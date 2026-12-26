@@ -491,14 +491,18 @@ def works(q: str='', creator_id: str='', platform: str='', state: str='', hook_l
 
 @api.get('/works/{identity}')
 def work_detail(identity: str, db=Depends(get_db)):
+    from .skills import work_skills
+    from .models import SkillReview
     work = get_or_404(db, Work, identity)
     run = db.get(Analysis, work.current_analysis_id) if work.current_analysis_id else None
-    return {**record(work, ('temporary_video','media_context')), 'creator': db.get(Creator, work.creator_id).display_name,
+    review = db.get(SkillReview,run.id) if run and work.content_type=='video' else None
+    return {**record(work, ('temporary_video','media_context')), 'skill_review':review.decision if review else None, 'creator': db.get(Creator, work.creator_id).display_name,
             'assets': [{**record(x, ('file_path',)), 'url': f'/api/v1/assets/{x.id}'} for x in db.scalars(select(Asset).where(Asset.work_id==identity).order_by(Asset.asset_type, Asset.source_order))],
             'text_sources': [record(x) for x in db.scalars(select(WorkTextSource).where(
                 WorkTextSource.work_id == identity))],
             'processing_mode': (work.media_context or {}).get('processing_mode', 'deep'),
             'analysis': record(run) if run else None, 'temporary_video_present': bool(work.temporary_video),
+            'skills': work_skills(db, identity) if run and work.content_type == 'video' else [],
             'segments': [record(x) for x in db.scalars(select(Segment).where(Segment.analysis_id==work.current_analysis_id).order_by(Segment.segment_type, Segment.sequence_no))],
             'knowledge_items': [record(x) for x in db.scalars(select(Knowledge).where(Knowledge.analysis_id==work.current_analysis_id))],
             'jobs': [record(x, ('lease_token','payload')) for x in db.scalars(select(Job).where(Job.work_id==identity))],
@@ -729,6 +733,13 @@ def reanalyze(identity: str, request: Request, db=Depends(get_db)):
     audit(db, request, 'reanalyze_saved_materials', 'work', work.id)
     db.commit()
     return {'job_id': job.id, 'limitation': '原视频已删除后，仅使用保存的转写、原图、关键帧。'}
+
+
+@api.get('/skills')
+def skill_library(q: str='', tag: str='', limit: int=18, offset: int=0,
+                  view: Literal['verified','pending','reference','all']='all', db=Depends(get_db)):
+    from .skills import library
+    return library(db, q[:200], tag[:32], max(0, offset), min(50, max(1, limit)), view)
 
 
 @api.get('/knowledge/search')
@@ -1133,6 +1144,8 @@ def openapi():
     return app.openapi()
 
 
+from .skill_routes import router as skill_router
+api.include_router(skill_router)
 app.include_router(api)
 from .inbox import router as inbox_router, admin_router as inbox_admin_router
 app.include_router(inbox_router)

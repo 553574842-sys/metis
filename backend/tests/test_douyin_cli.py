@@ -202,5 +202,5 @@ def test_text_sources_survive_backup(db, monkeypatch, tmp_path):
     engine=create_engine(url)
     with engine.connect() as c:
         assert c.scalar(text('select raw_text from work_text_sources'))=='不可修改的来源文本'
-        assert c.scalar(text('select version_num from alembic_version'))=='0006'
+        assert c.scalar(text('select version_num from alembic_version'))=='0009'
     engine.dispose()

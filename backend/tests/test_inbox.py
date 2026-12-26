@@ -194,7 +194,7 @@ def test_submission_provenance_restores_without_reactivating_phone(phone, tmp_pa
     directory = Path(backup['directory'])
     manifest_path = directory / 'manifest.json'
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-    assert manifest['schema_version'] == '0006'
+    assert manifest['schema_version'] == '0009'
     manifest['schema_version'] = backup_version
     manifest_path.write_text(json.dumps(manifest), encoding='utf-8')
     destination = tmp_path / 'restored'
@@ -206,5 +206,5 @@ def test_submission_provenance_restores_without_reactivating_phone(phone, tmp_pa
         assert connection.scalar(text('select count(*) from inbox_submissions')) == 1
         assert connection.scalar(text('select work_id from inbox_submissions')) == work_id
         assert connection.scalar(text('select count(*) from api_keys')) == 0
-        assert connection.scalar(text('select version_num from alembic_version')) == '0006'
+        assert connection.scalar(text('select version_num from alembic_version')) == '0009'
     target.dispose()

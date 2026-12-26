@@ -12,7 +12,7 @@ import jieba
 from pydantic import ValidationError
 from .adapters import ProcessingError
 from .config import settings
-from .schemas import KnowledgeOutput, VisualEvidence
+from .schemas import VisualEvidence, extraction_schema, skill_prompt
 
 
 def tokens(text):
@@ -157,7 +157,8 @@ class CloudProvider:
     def extract_knowledge(self, source):
         return self.structured('从以下资料抽取知识。source_segment_refs 使用 official_text:0、body:0、title:0、transcript:N、ocr:N 或 visual:N。'
                                'content_original 必须逐字取自所引片段。work_id、source_url、platform 必须与输入一致。'
-                               '只有原文确有内容才填写观点、表达风格和步骤。\n' + json.dumps(source, ensure_ascii=False), KnowledgeOutput.model_json_schema())
+                               '只有原文确有内容才填写观点、表达风格和步骤。' + skill_prompt(source) + '\n' +
+                               json.dumps(source, ensure_ascii=False), extraction_schema(source))
 
     def embed_texts(self, texts):
         data = self.request('/embeddings', json={'model': self.embedding_model, 'input': texts,
@@ -283,7 +284,7 @@ class MiniMaxProvider(CloudProvider):
     def extract_knowledge(self, source):
         # 声画证据来自前置处理，知识模型无需重新生成或抄写。
         evidence = {key: source.get(key, []) for key in ('transcript_segments', 'ocr_segments', 'visual_segments')}
-        schema = KnowledgeOutput.model_json_schema()
+        schema = extraction_schema(source)
         for key in evidence:
             del schema['properties'][key]
             schema['required'].remove(key)
@@ -307,7 +308,7 @@ class MiniMaxProvider(CloudProvider):
             '每条知识的 source_segment_ref 只选择一个最直接支持结论的实际片段编号字符串；可选编号为 '
             + json.dumps(list(references)) + '。content_original 由程序填入原文，知识条目中禁止输出此字段。'
             'work_id、source_url、platform 必须与输入一致。'
-            '只有原文确有内容才填写观点、表达风格和步骤。\n' + json.dumps(source, ensure_ascii=False), schema)
+            '只有原文确有内容才填写观点、表达风格和步骤。' + skill_prompt(source) + '\n' + json.dumps(source, ensure_ascii=False), schema)
         if any(key in result for key in evidence):
             raise ProcessingError('AI_EVIDENCE_CHANGED', '知识提取结果包含了不允许生成的声画证据字段。')
         items = result.get('knowledge_items')
