@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     cloud_calls_enabled: bool = False
     adapter_douyin_mode: str = 'mock'
     adapter_xhs_mode: str = 'mock'
+    adapter_apple_podcasts_mode: str = 'mock'
+    adapter_xiaoyuzhou_mode: str = 'mock'
     platform_requests_enabled: bool = False
     brain_sync_enabled: bool = False
     brain_base_url: str = 'http://127.0.0.1:8001'

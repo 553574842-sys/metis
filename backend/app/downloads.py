@@ -16,13 +16,15 @@ from .media import under, check_space, add_asset
 
 def public_media_url(url, platform=None):
     from .platform_registry import media_hosts
+    from .platform_registry import get_platform
+    spec = get_platform(platform) if platform else None
     domains = media_hosts(platform)
+    open_media = bool(spec and spec.open_media)
     try:
         parts = urlsplit(url)
         host = parts.hostname or ''
         if (parts.scheme != 'https' or parts.username or parts.password or parts.port not in {None, 443}
-                or not domains
-                or not any(host == domain or host.endswith('.' + domain) for domain in domains)):
+                or (not open_media and (not domains or not any(host == domain or host.endswith('.' + domain) for domain in domains)))):
             raise ValueError
         addresses = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
         if not addresses or not all(ipaddress.ip_address(address[4][0]).is_global for address in addresses):

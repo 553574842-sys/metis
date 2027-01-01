@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:podcast="https://podcastindex.org/namespace/1.0">
+  <channel>
+    <title>Fixture Show</title>
+    <link>https://example.invalid/show</link>
+    <description>Fixture podcast</description>
+    <item>
+      <title>第一集 整理资料</title>
+      <guid>episode-guid-1</guid>
+      <link>https://podcasts.apple.com/us/podcast/fixture/id1234567890?i=111</link>
+      <pubDate>Tue, 01 Dec 2026 00:00:00 GMT</pubDate>
+      <description>先保存来源，再整理观点。</description>
+      <enclosure url="https://cdn.example.invalid/ep1.mp3" type="audio/mpeg" length="1234"/>
+      <podcast:transcript url="https://cdn.example.invalid/ep1.vtt" type="text/vtt"/>
+    </item>
+    <item>
+      <title>第二集 没有逐字稿</title>
+      <guid>episode-guid-2</guid>
+      <link>https://podcasts.apple.com/us/podcast/fixture/id1234567890?i=222</link>
+      <pubDate>Wed, 02 Dec 2026 00:00:00 GMT</pubDate>
+      <description>这一集需要转写。</description>
+      <enclosure url="https://cdn.example.invalid/ep2.m4a" type="audio/mp4" length="2345"/>
+    </item>
+  </channel>
+</rss>

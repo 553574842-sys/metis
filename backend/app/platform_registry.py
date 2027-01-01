@@ -36,6 +36,7 @@ class PlatformSpec:
     node_attr: str = ''
     login_script: str = ''
     session_attr: str = ''
+    open_media: bool = False
     external_tools: tuple[ExternalTool, ...] = ()
     notes: str = ''
 
@@ -93,10 +94,24 @@ def _builtin():
         ('instagram', 'Instagram', 'browser_session', 'builtin_browser', 'instagram', ('instagram.com', 'www.instagram.com'), (YT_DLP,)),
         ('tiktok', 'TikTok', 'browser_session', 'builtin_browser', 'tiktok', ('tiktok.com', 'www.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'), (YT_DLP,)),
         ('wechat_mp', '微信公众号', 'browser_session', 'builtin_browser', 'wechat', ('mp.weixin.qq.com',), ()),
-        ('xiaoyuzhou', '小宇宙', 'none', 'rss', 'xiaoyuzhou', ('xiaoyuzhoufm.com', 'www.xiaoyuzhoufm.com', 'feed.xyzfm.space'), (FEEDPARSER,)),
-        ('apple_podcasts', 'Apple Podcasts', 'none', 'rss', 'apple_podcasts', ('podcasts.apple.com', 'itunes.apple.com'), (FEEDPARSER,)),
-        ('reddit', 'Reddit', 'none', 'oss_wrapper', 'reddit', ('reddit.com', 'www.reddit.com', 'old.reddit.com', 'redd.it'), ()),
+        ('reddit', 'Reddit', 'browser_session', 'builtin_browser', 'reddit', ('reddit.com', 'www.reddit.com', 'old.reddit.com', 'redd.it'), ()),
     )
+    register(PlatformSpec(
+        'apple_podcasts', 'Apple Podcasts', 'none', 'rss', True, True, 'apple_podcasts',
+        hosts=('podcasts.apple.com', 'itunes.apple.com'),
+        link_hosts=('podcasts.apple.com',),
+        media_hosts=(), referer='https://podcasts.apple.com/',
+        mode_attr='adapter_apple_podcasts_mode', open_media=True, external_tools=(FEEDPARSER,),
+        notes='免费 Lookup 与 RSS。无需登录。有 podcast:transcript 时直接使用，否则 ASR。',
+    ))
+    register(PlatformSpec(
+        'xiaoyuzhou', '小宇宙', 'none', 'rss', True, True, 'xiaoyuzhou',
+        hosts=('www.xiaoyuzhoufm.com', 'xiaoyuzhoufm.com', 'feed.xyzfm.space'),
+        link_hosts=('www.xiaoyuzhoufm.com', 'xiaoyuzhoufm.com', 'feed.xyzfm.space'),
+        media_hosts=('media.xyzcdn.net', 'xyzcdn.net'), referer='https://www.xiaoyuzhoufm.com/',
+        mode_attr='adapter_xiaoyuzhou_mode', open_media=True, external_tools=(FEEDPARSER,),
+        notes='公开节目页或官方 RSS。无需登录。无逐字稿时 ASR。',
+    ))
     for pid, label, auth, kind, icon, hosts, tools in planned:
         register(PlatformSpec(
             pid, label, auth, kind, False, True, icon, hosts=hosts, link_hosts=hosts,
@@ -190,6 +205,24 @@ def parse_profile(url: str, platform=None):
         elif profile:
             identity = profile.group(1)
             normalized = urlunsplit((parts.scheme, host, parts.path.rstrip('/'), '', ''))
+    elif host == 'podcasts.apple.com':
+        match = re.search(r'/id(\d{5,20})(?:/|$)', parts.path)
+        detected = 'apple_podcasts'
+        if match:
+            identity = match.group(1)
+            normalized = urlunsplit(('https', 'podcasts.apple.com', parts.path.rstrip('/'), '', ''))
+    elif host in {'www.xiaoyuzhoufm.com', 'xiaoyuzhoufm.com'}:
+        match = re.fullmatch(r'/podcast/([0-9a-f]{24})/?', parts.path)
+        detected = 'xiaoyuzhou'
+        if match:
+            identity = match.group(1)
+            normalized = urlunsplit(('https', 'www.xiaoyuzhoufm.com', '/podcast/' + identity, '', ''))
+    elif host == 'feed.xyzfm.space':
+        token = parts.path.strip('/')
+        detected = 'xiaoyuzhou'
+        if re.fullmatch(r'[A-Za-z0-9_-]{4,80}', token or ''):
+            identity = 'feed:https://feed.xyzfm.space/' + token
+            normalized = 'https://feed.xyzfm.space/' + token
     elif host == 'example.invalid':
         match = re.fullmatch(r'/mock/(douyin|xiaohongshu)/user/([\w-]+)/?', parts.path)
         if match:
@@ -200,7 +233,7 @@ def parse_profile(url: str, platform=None):
         planned = next((spec for spec in all_platforms() if not spec.implemented and host in spec.hosts), None)
         if planned:
             raise ValueError(f'{planned.label}采集尚未接入。')
-        raise ValueError('请使用抖音 /user/ 或小红书 /user/profile/ 主页链接；小红书也可粘贴自己的收藏页（/user/profile/<ID>?tab=fav）或收藏专辑（/board/<ID>）链接。')
+        raise ValueError('请使用已接入平台的主页链接：抖音、小红书、Apple Podcasts 节目页或小宇宙节目页。')
     if not identity or (platform and platform != detected):
         raise ValueError('无法识别创作者主页或平台不匹配')
     return {'platform': detected, 'platform_creator_id': identity, 'normalized_profile_url': normalized}
