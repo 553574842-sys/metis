@@ -73,7 +73,7 @@ def enqueue_link_capture(db, share_text, processing_mode='deep'):
         creator.next_check_at = None
     work = Work(creator_id=creator.id, platform=platform, platform_work_id=link['platform_work_id'],
                 original_url=link['original_url'], canonical_url=link['canonical_url'], title='等待获取作品内容',
-                content_type='image' if platform == 'xiaohongshu' else 'video', source_mode='real', processing_state='pending_capture',
+                content_type='audio' if spec.adapter_kind == 'rss' else 'image' if platform == 'xiaohongshu' else 'video', source_mode='real', processing_state='pending_capture',
                 rights_statement='用户主动提交的公开作品链接；通过项目独立浏览器会话访问，受平台实际访问条件约束。')
     db.add(work)
     db.flush()
@@ -220,6 +220,16 @@ def capture(db, job):
         capture_media(db, work, adapter.obtain_authorized_media(work.platform_work_id))
         assert_owner(db, job)
         work.link_validation = 'page_identity_verified'
+        fetch_transcript = getattr(adapter, 'fetch_transcript', None)
+        if fetch_transcript:
+            transcript = fetch_transcript(work.platform_work_id)
+            if isinstance(transcript, str) and len(transcript.strip()) >= 40:
+                row = WorkTextSource(work_id=work.id, source='podcast_transcript', raw_text=transcript.strip(),
+                                     quality={'usable': True, 'verified': False, 'timestamps_available': False,
+                                              'warnings': ['订阅源逐字稿未经逐句核对。']})
+                db.add(row)
+                db.flush()
+                work.media_context = {**(work.media_context or {}), 'official_text_source_id': row.id}
     work.processing_state = 'pending_analysis'
     enqueue(db, f'analyze:{work.id}:initial', 'analyze', creator.id, work.id,
             {'batch_id': job.payload['batch_id']} if job.payload.get('batch_id') else None)
@@ -280,7 +290,7 @@ def analyze(db, job):
     context = dict(work.media_context or {})
     if work.temporary_video and 'audio_files' not in context:
         if work.content_type == 'audio':
-            context = {**context, **prepare_audio(db, work)}
+            context = {**context, **(prepare_audio(db, work) if not context.get('official_text_source_id') else {'images': [], 'audio_files': [], 'transcript_segments': []})}
         else:
             context = {**context, **(prepare_video(db, work, extract_audio=False) if context.get('official_text_source_id') else prepare_video(db, work))}
         work.media_context = dict(context)

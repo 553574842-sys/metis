@@ -25,7 +25,7 @@ AI_FIELDS = (
     'ai_embedding_provider', 'ai_embedding_dimension', 'cloud_calls_enabled',
 )
 PLATFORM_FIELDS = (
-    'adapter_douyin_mode', 'adapter_xhs_mode', 'platform_requests_enabled',
+    'adapter_douyin_mode', 'adapter_xhs_mode', 'adapter_apple_podcasts_mode', 'adapter_xiaoyuzhou_mode', 'platform_requests_enabled',
     'douyin_browser_channel', 'xhs_browser_channel', 'douyin_node_path', 'xhs_node_path',
 )
 FIELDS = AI_FIELDS + PLATFORM_FIELDS
@@ -272,14 +272,14 @@ def platform_view() -> dict:
     from .platform_registry import implemented_platforms
     view = {'requests_enabled': settings.platform_requests_enabled}
     for spec in implemented_platforms():
-        if spec.auth_kind != 'browser_session' or not spec.mode_attr:
+        if not spec.mode_attr:
             continue
         mode = getattr(settings, spec.mode_attr)
         view[spec.id] = {
             'enabled': mode != 'mock',
             'mode': mode,
-            'channel': getattr(settings, spec.channel_attr),
-            'node_path': getattr(settings, spec.node_attr),
+            'channel': getattr(settings, spec.channel_attr) if spec.channel_attr else '',
+            'node_path': getattr(settings, spec.node_attr) if spec.node_attr else '',
             'auth_kind': spec.auth_kind,
             'label': spec.label,
         }
@@ -290,7 +290,7 @@ def update_platform(payload: dict) -> dict:
     from .platform_registry import implemented_platforms, require_platform
     platform = str(payload.get('platform', '')).strip()
     spec = require_platform(platform)
-    if not spec.implemented or spec.auth_kind != 'browser_session' or not spec.mode_attr:
+    if not spec.implemented or not spec.mode_attr or spec.auth_kind not in {'browser_session', 'none'}:
         raise ProcessingError('PLATFORM_CONFIG_INVALID', '不支持的平台。', False)
     channel = str(payload.get('channel', '') or '').strip()
     node_path = str(payload.get('node_path', '') or '').strip()
@@ -301,9 +301,9 @@ def update_platform(payload: dict) -> dict:
     if node_path:
         setattr(settings, spec.node_attr, node_path[:500])
     if 'enabled' in payload:
-        mode = 'browser' if payload.get('enabled') else 'mock'
+        mode = ('browser' if spec.auth_kind == 'browser_session' else 'feed') if payload.get('enabled') else 'mock'
         setattr(settings, spec.mode_attr, mode)
-    browser_on = any(getattr(settings, item.mode_attr) == 'browser' for item in implemented_platforms() if item.mode_attr)
+    browser_on = any(getattr(settings, item.mode_attr) not in {'', 'mock'} for item in implemented_platforms() if item.mode_attr)
     if browser_on:
         settings.platform_requests_enabled = True
     elif 'enabled' in payload and not payload.get('enabled') and not browser_on:

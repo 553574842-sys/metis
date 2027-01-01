@@ -258,7 +258,7 @@ function PlatformSettingsPanel() {
   const [busy, setBusy] = useState(''), [message, setMessage] = useState(''), [fail, setFail] = useState(''), [authOpen, setAuthOpen] = useState(false)
   const cliStatus = douyinCliStatusLabel(douyinCli.data)
   const catalog = usePlatforms()
-  const platforms = catalog.items.filter(item => item.auth_kind === 'browser_session').map(item => item.id)
+  const platforms = catalog.items.filter(item => item.auth_kind === 'browser_session' || item.auth_kind === 'none').map(item => item.id)
   const platformLabels = Object.fromEntries(catalog.items.map(item => [item.id, item.label]))
   async function update(platform: string, values: Record<string, unknown>) {
     setBusy(platform); setFail('')
@@ -279,28 +279,29 @@ function PlatformSettingsPanel() {
     {message && <div className="success-message" role="status"><Check size={16} />{message}</div>}
     {!settings.data ? <Skeleton /> : <div className="platform-grid">
       {platforms.map(platform => {
-        const config = settings.data![platform] as PlatformConfig
+        const config = (settings.data![platform] || { enabled: false, mode: 'mock', channel: 'msedge', node_path: 'node' }) as PlatformConfig
+        const feedOnly = catalog.items.find(item => item.id === platform)?.auth_kind === 'none'
         const state = status.data?.items.find(item => item.platform === platform)
         const logged = Boolean(state?.session_exists)
-        return <section className="panel platform-card" key={platform} aria-label={`${platformLabels[platform]}登录`}>
+        return <section className="panel platform-card" key={platform} aria-label={feedOnly ? `${platformLabels[platform]}采集` : `${platformLabels[platform]}登录`}>
           <div className="section-header">
             <div className="platform-card-title"><span className="platform-card-icon"><PlatformIcon platform={platform} size={22} /></span><h2>{platformLabels[platform]}</h2></div>
-            <Badge tone={logged ? 'success' : state?.login_running ? 'warning' : 'subtle'}>{logged ? '已登录' : state?.login_running ? '等待登录' : '未登录'}</Badge>
+            <Badge tone={feedOnly ? (config.enabled ? 'success' : 'subtle') : logged ? 'success' : state?.login_running ? 'warning' : 'subtle'}>{feedOnly ? (config.enabled ? '已启用' : '未启用') : logged ? '已登录' : state?.login_running ? '等待登录' : '未登录'}</Badge>
           </div>
           <div className="platform-card-body">
-            {!state?.node_available && <p className="notice">未找到 Node.js，登录功能暂不可用。请安装 Node.js 或配置路径。</p>}
+            {feedOnly ? <p className="notice">公开订阅源，无需登录。启用后可添加节目主页并增量更新单集。</p> : !state?.node_available && <p className="notice">未找到 Node.js，登录功能暂不可用。请安装 Node.js 或配置路径。</p>}
             <div className="platform-card-row">
-              <label>浏览器<select aria-label={`${platformLabels[platform]}浏览器`} value={config.channel} disabled={busy === platform} onChange={e => void update(platform, { channel: e.target.value, enabled: config.enabled })}><option value="msedge">Microsoft Edge</option><option value="chrome">Google Chrome</option><option value="chromium">内置 Chromium</option></select></label>
+              {!feedOnly && <label>浏览器<select aria-label={`${platformLabels[platform]}浏览器`} value={config.channel} disabled={busy === platform} onChange={e => void update(platform, { channel: e.target.value, enabled: config.enabled })}><option value="msedge">Microsoft Edge</option><option value="chrome">Google Chrome</option><option value="chromium">内置 Chromium</option></select></label>}
               <span className="sync-auto"><span>启用采集</span><button type="button" className="switch" aria-label={config.enabled ? `关闭${platformLabels[platform]}采集` : `开启${platformLabels[platform]}采集`} aria-pressed={config.enabled} disabled={busy === platform} onClick={() => void update(platform, { enabled: !config.enabled, channel: config.channel })}><span className="switch-thumb" /></button></span>
             </div>
             {platform === 'douyin' && <div className="platform-card-row platform-cli-row">
               <span className="platform-cli-label">收藏同步授权<span className="sync-status" data-state={cliStatus.state} title={douyinCli.data?.expires_at ? '授权到期 ' + dateTime(douyinCli.data.expires_at) : undefined}>{cliStatus.label}</span></span>
               {douyinCli.data?.available && <button type="button" className="button small" onClick={() => setAuthOpen(true)}>{douyinCli.data.logged_in ? '重新授权收藏' : '授权抖音收藏'}</button>}
             </div>}
-            <div className="actions">
+            {!feedOnly && <div className="actions">
               <button className="button primary" disabled={busy === platform || !state?.node_available} onClick={() => void login(platform, config.channel)}><KeyRound size={15} />{busy === platform ? '正在打开…' : logged ? '重新登录' : `登录${platformLabels[platform]}`}</button>
               <button className="button" onClick={() => status.reload()}><RefreshCw size={15} />刷新状态</button>
-            </div>
+            </div>}
           </div>
         </section>
       })}

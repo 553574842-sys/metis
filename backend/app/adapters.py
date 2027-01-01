@@ -168,6 +168,12 @@ def adapter_for(platform, source_mode=None):
         return DouyinAdapter()
     if spec.id == 'xiaohongshu':
         return XiaohongshuAdapter()
+    if spec.id == 'apple_podcasts':
+        from .podcasts import ApplePodcastsAdapter
+        return ApplePodcastsAdapter()
+    if spec.id == 'xiaoyuzhou':
+        from .podcasts import XiaoyuzhouAdapter
+        return XiaoyuzhouAdapter()
     raise ProcessingError('PLATFORM_NOT_IMPLEMENTED', f'{spec.label}采集尚未接入。', False)
 
 
@@ -187,4 +193,9 @@ def capabilities():
         rows[1]['capabilities'].update(list_works='browser_session', work_detail='browser_session',
                                        download_image='browser_session', temporary_video='browser_session',
                                        original_link='identity_checked')
+    for row in rows:
+        if row['platform'] in {'apple_podcasts', 'xiaoyuzhou'}:
+            row.update(real_status='limited', message='使用公开 Lookup、RSS 或节目页读取单集。无需登录。覆盖范围以订阅源实际返回为准。')
+            row['capabilities'].update(list_works='public_feed', work_detail='public_feed',
+                                       temporary_video='public_feed', original_link='identity_checked')
     return rows
