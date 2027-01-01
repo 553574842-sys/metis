@@ -93,18 +93,12 @@ def test_batch_validation_dedup_and_cross_platform(client, db):
     value='platform,profile_url\ndouyin,https://www.douyin.com/user/1234567890123456789\ndouyin,https://www.douyin.com/user/1234567890123456789?x=2\ninvalid,garbage\nxiaohongshu,https://www.xiaohongshu.com/user/profile/abc'
     result=client.post('/api/v1/creators/import',json={'text':value})
     assert result.status_code==200
-    assert [x['status'] for x in result.json()['rows']]==['added','duplicate','invalid','added']
-    assert count(db,Creator)==2
-    real_ids = [row.id for row in db.scalars(select(Creator))]
-    assert all(db.get(Creator, identity).source_mode == 'real' for identity in real_ids)
+    assert [x['status'] for x in result.json()['rows']]==['invalid','invalid','invalid','invalid']
+    assert count(db,Creator)==0
     a=creator(db,'same','douyin'); b=creator(db,'same','xiaohongshu')
     run_until_idle()
     db.expire_all()
     assert count(db,Work)==12
-    assert not db.scalar(select(Work).where(Work.creator_id.in_(real_ids)))
-    assert all(db.get(Creator, identity).access_state == 'access_not_configured' for identity in real_ids)
-    blocked = db.scalars(select(Job).where(Job.creator_id.in_(real_ids))).all()
-    assert len(blocked)==2 and all(job.state == 'blocked' for job in blocked)
     assert db.scalar(select(Work).where(Work.creator_id==a.id)).platform!=db.scalar(select(Work).where(Work.creator_id==b.id)).platform
 
 

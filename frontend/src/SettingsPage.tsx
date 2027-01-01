@@ -255,6 +255,8 @@ function PlatformSettingsPanel() {
   const settings = useData<PlatformSettings>('/settings/platforms', 0, true, false)
   const status = useData<{ items: PlatformStatus[] }>('/platforms/status', 3000)
   const douyinCli = useData<DouyinCliState>('/douyin-cli/status', 5000)
+  const saved = useData<{ items: { platform: string; status: string; last_sync_at?: string; new_count?: number; known_count?: number; message?: string }[] }>('/platforms/saved-sync', 5000)
+  const xhsSaved = useData<{ collections: { latest_scan: { finished_at: string | null; status: string; discovered_count: number } | null }[] }>('/xhs/favorites/status', 5000)
   const [busy, setBusy] = useState(''), [message, setMessage] = useState(''), [fail, setFail] = useState(''), [authOpen, setAuthOpen] = useState(false)
   const cliStatus = douyinCliStatusLabel(douyinCli.data)
   const catalog = usePlatforms()
@@ -270,6 +272,17 @@ function PlatformSettingsPanel() {
     const auth = (document.querySelector('[aria-label="X auth_token"]') as HTMLInputElement | null)?.value.trim() || ''
     const ct0 = (document.querySelector('[aria-label="X ct0"]') as HTMLInputElement | null)?.value.trim() || ''
     if (auth && ct0) void update(platform, { auth_token: auth, ct0, enabled })
+  }
+  async function syncSaved(platform: string) {
+    setBusy(platform); setFail(''); setMessage('')
+    try {
+      if (platform === 'douyin') await post('/douyin-cli/sync-favorites', { processing_mode: 'text' })
+      else if (platform === 'xiaohongshu') await post('/xhs/favorites/sync', { kind: 'favorites' })
+      else await post(`/platforms/${platform}/saved-sync`, { processing_mode: 'text' })
+      setMessage('已排队同步自己的收藏')
+      saved.reload(); douyinCli.reload(); xhsSaved.reload()
+    } catch (e) { setFail((e as Error).message) }
+    finally { setBusy('') }
   }
   async function login(platform: string, channel: string) {
     setBusy(platform); setFail(''); setMessage('')
@@ -318,6 +331,10 @@ function PlatformSettingsPanel() {
               <span className="platform-cli-label">收藏同步授权<span className="sync-status" data-state={cliStatus.state} title={douyinCli.data?.expires_at ? '授权到期 ' + dateTime(douyinCli.data.expires_at) : undefined}>{cliStatus.label}</span></span>
               {douyinCli.data?.available && <button type="button" className="button small" onClick={() => setAuthOpen(true)}>{douyinCli.data.logged_in ? '重新授权收藏' : '授权抖音收藏'}</button>}
             </div>}
+            {['douyin', 'xiaohongshu', 'youtube', 'bilibili', 'twitter', 'instagram', 'tiktok', 'reddit'].includes(platform) && <div className="platform-card-row">
+              <button type="button" className="button small" disabled={busy === platform} onClick={() => void syncSaved(platform)}>同步我的收藏</button>
+              <span className="muted text-sm">{savedLabel(platform, saved.data?.items, douyinCli.data, xhsSaved.data)}</span>
+            </div>}
             {needsLogin && <div className="actions">
               <button className="button primary" disabled={busy === platform || !state?.node_available} onClick={() => void login(platform, config.channel)}><KeyRound size={15} />{busy === platform ? '正在打开…' : logged ? '重新登录' : `登录${platformLabels[platform]}`}</button>
               <button className="button" onClick={() => status.reload()}><RefreshCw size={15} />刷新状态</button>
@@ -328,6 +345,23 @@ function PlatformSettingsPanel() {
     </div>}
     {authOpen && <DouyinAuthDialog onClose={() => setAuthOpen(false)} onDone={() => { douyinCli.reload(); setAuthOpen(false) }} />}
   </>
+}
+
+function savedLabel(platform: string, items: { platform: string; status: string; last_sync_at?: string; new_count?: number; known_count?: number; message?: string }[] | undefined, douyin: DouyinCliState | null | undefined, xhs: { collections: { latest_scan: { finished_at: string | null; status: string; discovered_count: number } | null }[] } | null | undefined) {
+  if (platform === 'douyin') {
+    const latest = douyin?.latest
+    if (!latest) return '尚未同步收藏'
+    return latest.state === 'completed' ? `上次同步 新增 ${latest.new_count} · 已有 ${latest.known_count}` : latest.error || latest.state
+  }
+  if (platform === 'xiaohongshu') {
+    const scan = xhs?.collections?.[0]?.latest_scan
+    if (!scan) return '尚未同步收藏'
+    return `${scan.status}${scan.finished_at ? ' · ' + dateTime(scan.finished_at) : ''} · 新增 ${scan.discovered_count}`
+  }
+  const row = items?.find(item => item.platform === platform)
+  if (!row || row.status === 'never') return '尚未同步收藏'
+  if (row.status === 'failed') return row.message || '同步失败'
+  return `上次同步 ${row.last_sync_at ? dateTime(row.last_sync_at) : ''} · 新增 ${row.new_count ?? 0} · 已有 ${row.known_count ?? 0}`
 }
 
 function AccountPanel() {

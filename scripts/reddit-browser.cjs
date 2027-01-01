@@ -30,7 +30,7 @@ function postFrom(child) {
 }
 
 async function collect(input) {
-  if (!input || !['list', 'detail'].includes(input.action)) fail('COLLECTOR_INPUT_INVALID');
+  if (!input || !['list', 'detail', 'saved'].includes(input.action)) fail('COLLECTOR_INPUT_INVALID');
   const root = resolve(__dirname, '..');
   const {chromium} = createRequire(resolve(root, 'frontend/package.json'))('playwright');
   const browser = await chromium.launch({headless: true, ...(input.channel === 'chromium' ? {} : {channel: input.channel})});
@@ -46,7 +46,9 @@ async function collect(input) {
     });
     const target = input.action === 'detail'
       ? 'https://www.reddit.com/comments/' + input.id + '.json'
-      : 'https://www.reddit.com/' + input.id + '/new.json?limit=25' + (input.cursor ? '&after=' + encodeURIComponent(input.cursor) : '');
+      : input.action === 'saved'
+        ? 'https://www.reddit.com/user/me/saved.json?limit=20'
+        : 'https://www.reddit.com/' + input.id + '/new.json?limit=25' + (input.cursor ? '&after=' + encodeURIComponent(input.cursor) : '');
     const response = await page.goto(target, {waitUntil: 'domcontentloaded', timeout: (input.timeout || 60) * 1000});
     const status = response ? response.status() : 0;
     if (status === 429) fail('PLATFORM_RATE_LIMITED', true);

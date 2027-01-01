@@ -28,7 +28,7 @@ PLATFORM_FIELDS = (
     'adapter_douyin_mode', 'adapter_xhs_mode', 'adapter_apple_podcasts_mode', 'adapter_xiaoyuzhou_mode',
     'adapter_youtube_mode', 'adapter_reddit_mode', 'adapter_twitter_mode', 'adapter_wechat_mode',
     'adapter_bilibili_mode', 'adapter_tiktok_mode', 'adapter_instagram_mode', 'instagram_instaloader',
-    'platform_requests_enabled',
+    'platform_requests_enabled', 'creator_profile_sync_enabled',
     'youtube_cookie_file', 'twitter_cookie_file', 'reddit_client_id', 'reddit_client_secret',
     'reddit_browser_channel', 'reddit_node_path',
     'wechat_browser_channel', 'wechat_node_path',
@@ -60,7 +60,7 @@ def _coerce(key: str, value):
             return max(1, min(2000, int(value)))
         except (TypeError, ValueError):
             return None
-    if key in {'cloud_calls_enabled', 'platform_requests_enabled', 'instagram_instaloader'}:
+    if key in {'cloud_calls_enabled', 'platform_requests_enabled', 'instagram_instaloader', 'creator_profile_sync_enabled'}:
         if isinstance(value, bool):
             return value
         return str(value).strip().lower() in {'1', 'true', 'yes', 'on'}
@@ -279,7 +279,8 @@ def test_ai(payload: dict) -> dict:
 
 def platform_view() -> dict:
     from .platform_registry import implemented_platforms
-    view = {'requests_enabled': settings.platform_requests_enabled}
+    view = {'requests_enabled': settings.platform_requests_enabled,
+            'creator_profile_sync_enabled': settings.creator_profile_sync_enabled}
     for spec in implemented_platforms():
         if not spec.mode_attr:
             continue

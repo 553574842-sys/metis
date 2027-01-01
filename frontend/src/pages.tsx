@@ -123,14 +123,14 @@ export function AccountsPage() {
     catch (e) { setFormError((e as Error).message) } finally { setBusy(false) }
   }
   return <div className="visual-page accounts-page">
-    <PageTitle title="账号管理" action={<div className="actions"><button className="button" onClick={() => { setPanel('batch'); setResult(null) }}><Upload size={16} />批量导入</button><button className="button primary" onClick={() => setPanel('single')}><Plus size={16} />添加账号</button></div>} />
+    <PageTitle title="账号管理" action={<div className="actions"><button className="button" onClick={() => { setPanel('batch'); setResult(null) }}><Upload size={16} />批量导入</button><button className="button primary" onClick={() => setPanel('single')}><Plus size={16} />添加节目</button></div>} />
     <SectionTabs label="资料库视图" items={[{ to: '/works', label: '作品', active: false }, { to: '/accounts', label: '创作者', active: true }, { to: '/hook-lab', label: '爆款拆解', active: false }]} />
     <ErrorBox error={error || formError} />
     {message && <div className="success-message" role="status"><Check size={16} />{message}</div>}
     {panel && <section className="panel form-panel visual-form-panel">
-      <div className="section-header"><div><h2>{panel === 'single' ? '添加指定创作者' : '批量导入账号名单'}</h2></div><button className="text-button" onClick={() => setPanel(null)}>收起</button></div>
-      <form onSubmit={add}>{panel === 'single' ? <div className="form-grid"><label>创作者主页 / 小红书收藏页或专辑链接<input type="url" placeholder="https://www.douyin.com/user/… 或 https://www.xiaohongshu.com/board/…" value={url} onChange={e => setUrl(e.target.value)} required /></label><label>显示名称（可选）<input value={name} onChange={e => setName(e.target.value)} placeholder="用于区分账号" maxLength={200} /></label></div> : <>
-        <label>CSV 或一行一个主页链接<textarea value={batch} onChange={e => setBatch(e.target.value)} rows={5} required placeholder={'platform,profile_url,display_name\ndouyin,https://www.douyin.com/user/…,显示名称'} /></label>
+      <div className="section-header"><div><h2>{panel === 'single' ? '添加播客节目' : '批量导入节目名单'}</h2><p className="muted">账号平台默认只同步自己的收藏。他人主页扫描保持关闭。播客节目仍可按主页添加。</p></div><button className="text-button" onClick={() => setPanel(null)}>收起</button></div>
+      <form onSubmit={add}>{panel === 'single' ? <div className="form-grid"><label>Apple Podcasts 或小宇宙节目页<input type="url" placeholder="https://podcasts.apple.com/… 或 https://www.xiaoyuzhoufm.com/podcast/…" value={url} onChange={e => setUrl(e.target.value)} required /></label><label>显示名称（可选）<input value={name} onChange={e => setName(e.target.value)} placeholder="用于区分节目" maxLength={200} /></label></div> : <>
+        <label>CSV 或一行一个节目链接<textarea value={batch} onChange={e => setBatch(e.target.value)} rows={5} required placeholder={'platform,profile_url,display_name\napple_podcasts,https://podcasts.apple.com/…,显示名称'} /></label>
         <div className="actions"><label className="file-button"><Upload size={15} />读取 CSV / TXT<input type="file" accept=".csv,.txt" onChange={async e => { if (e.target.files?.[0]) setBatch(await e.target.files[0].text()) }} /></label><button type="button" className="text-button" onClick={() => setBatch('platform,profile_url,display_name\ndouyin,https://example.invalid/mock/douyin/user/demo-import,演示 · 导入账号')}>填入演示样例</button></div>
       </>}<button className="button primary" disabled={busy}>{busy ? '正在提交…' : panel === 'single' ? '添加并开始历史扫描' : '校验并导入'}</button></form>
       {result && <div className="import-results">{result.rows.map(x => <div key={x.row}><span>第 {x.row} 行</span><Badge tone={x.status === 'invalid' ? 'warning' : 'success'}>{x.status === 'added' ? '新增成功' : x.status === 'duplicate' ? '重复，已跳过' : '无效'}</Badge><span>{x.message}</span></div>)}</div>}
@@ -139,7 +139,7 @@ export function AccountsPage() {
       <aside className="account-index" aria-label="博主列表">
         <div className="section-header"><h2>监控名单 <span className="muted">{data?.items.length ?? 0}</span></h2></div>
         <label className="search-input account-search"><Search size={16} /><input aria-label="搜索博主" value={accountQuery} onChange={e => updatePage({ q: e.target.value }, true)} placeholder="搜索博主…" /></label>
-        {!data ? <Skeleton /> : !data.items.length ? <Empty title="还没有指定创作者">点击“添加账号”开始；也可在作品资料库手动导入。</Empty> : !accounts.length ? <Empty title="没有匹配的博主">调整筛选条件后重试。</Empty> :
+        {!data ? <Skeleton /> : !data.items.length ? <Empty title="还没有节目或收藏">在设置中同步自己的收藏，或添加播客节目；也可在作品资料库手动导入。</Empty> : !accounts.length ? <Empty title="没有匹配的博主">调整筛选条件后重试。</Empty> :
         <div className="account-list">{accounts.map(item => <button key={item.id} className="account-list-item" aria-pressed={item.id === creator?.id} onClick={() => updatePage({ creator: item.id, tab: 'works', library_offset: 0 })}>
           <span aria-hidden="true"><Avatar name={item.display_name} size={38} /></span>
           <span className="account-list-copy"><strong>{item.display_name}</strong><small><PlatformIcon platform={item.platform} size={15} /><span>{item.work_count} 条作品</span></small></span>
@@ -170,7 +170,7 @@ export function AccountsPage() {
             </div>
           </div>}
         </div>
-      </article> : <div className="account-inspector"><Empty title="还没有指定创作者">点击“添加账号”开始；也可在作品资料库手动导入。</Empty></div>}
+      </article> : <div className="account-inspector"><Empty title="还没有节目或收藏">在设置中同步自己的收藏，或添加播客节目；也可在作品资料库手动导入。</Empty></div>}
     </section>
     {stop && <Modal title="停止跟踪此账号" onClose={() => setStop(null)}><p>确认停止跟踪「{stop.display_name}」？</p><div className="notice">仅停止以后采集，历史知识继续保留和可检索。正在处理的作品会安全完成当前事务。</div><ErrorBox error={formError} /><div className="modal-actions"><button className="button" onClick={() => setStop(null)}>取消</button><button className="button primary" disabled={busy} onClick={() => void action(stop, 'stop')}>确认停止，保留历史</button></div></Modal>}
     {scanCreator && <ScanHistory creator={scanCreator} onClose={() => setScanCreator(null)} />}
