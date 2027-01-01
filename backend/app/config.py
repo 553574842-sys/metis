@@ -47,7 +47,14 @@ class Settings(BaseSettings):
     adapter_xiaoyuzhou_mode: str = 'mock'
     adapter_youtube_mode: str = 'mock'
     adapter_reddit_mode: str = 'mock'
+    adapter_twitter_mode: str = 'mock'
+    adapter_wechat_mode: str = 'mock'
     youtube_cookie_file: str = ''
+    twitter_cookie_file: str = ''
+    twitter_request_interval: float = Field(default=2, ge=0, le=30)
+    wechat_browser_channel: str = 'msedge'
+    wechat_node_path: str = 'node'
+    wechat_browser_timeout: int = Field(default=60, ge=5, le=120)
     reddit_client_id: str = ''
     reddit_client_secret: str = ''
     reddit_browser_channel: str = 'msedge'

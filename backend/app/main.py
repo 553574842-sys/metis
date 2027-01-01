@@ -1109,7 +1109,8 @@ def settings_platforms_update(payload: dict, request: Request, db=Depends(get_db
 @api.get('/platforms/status', dependencies=[Depends(admin)])
 def platforms_status():
     from .platform_registry import implemented_platforms
-    return {'items': [platform_auth.status(spec.id) for spec in implemented_platforms() if spec.auth_kind == 'browser_session']}
+    return {'items': [platform_auth.status(spec.id) for spec in implemented_platforms()
+                      if spec.auth_kind == 'browser_session' and spec.login_script]}
 
 
 @api.post('/platforms/{platform}/login', dependencies=[Depends(admin)])
