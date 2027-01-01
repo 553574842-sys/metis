@@ -45,6 +45,15 @@ class Settings(BaseSettings):
     adapter_xhs_mode: str = 'mock'
     adapter_apple_podcasts_mode: str = 'mock'
     adapter_xiaoyuzhou_mode: str = 'mock'
+    adapter_youtube_mode: str = 'mock'
+    adapter_reddit_mode: str = 'mock'
+    youtube_cookie_file: str = ''
+    reddit_client_id: str = ''
+    reddit_client_secret: str = ''
+    reddit_browser_channel: str = 'msedge'
+    reddit_node_path: str = 'node'
+    reddit_session_file: Path = ROOT / 'runtime' / 'reddit-session.json'
+    reddit_browser_timeout: int = Field(default=60, ge=5, le=120)
     platform_requests_enabled: bool = False
     brain_sync_enabled: bool = False
     brain_base_url: str = 'http://127.0.0.1:8001'

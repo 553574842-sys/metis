@@ -14,7 +14,9 @@ from urllib.parse import parse_qs, urlunsplit, urlsplit
 from .oss_tools import ExternalTool
 
 # Declared for later adapters. P0 does not invoke these tools.
-YT_DLP = ExternalTool('yt-dlp', '2025.12.08', 'Unlicense', 'cli', True, 'https://github.com/yt-dlp/yt-dlp', 'yt-dlp')
+YT_DLP = ExternalTool('yt-dlp', '2026.12.12', 'Unlicense', 'library', True, 'https://github.com/yt-dlp/yt-dlp', 'yt-dlp')
+TRANSCRIPT_API = ExternalTool('youtube-transcript-api', '1.2.6', 'MIT', 'library', True, 'https://github.com/jdepoix/youtube-transcript-api')
+PRAW = ExternalTool('praw', '8.0.3', 'BSD-2-Clause', 'library', True, 'https://github.com/praw-dev/praw')
 FEEDPARSER = ExternalTool('feedparser', '6.0.11', 'BSD-2-Clause', 'library', True, 'https://github.com/kurtmckee/feedparser')
 
 
@@ -88,14 +90,29 @@ def _builtin():
         notes='现有本机有头浏览器采集。',
     ))
     planned = (
-        ('youtube', 'YouTube', 'none', 'oss_wrapper', 'youtube', ('youtube.com', 'www.youtube.com', 'youtu.be', 'm.youtube.com'), (YT_DLP,)),
         ('bilibili', 'B站', 'browser_session', 'builtin_browser', 'bilibili', ('bilibili.com', 'www.bilibili.com', 'b23.tv', 'm.bilibili.com'), (YT_DLP,)),
         ('twitter', 'X', 'none', 'oss_wrapper', 'twitter', ('x.com', 'www.x.com', 'twitter.com', 'www.twitter.com', 'mobile.twitter.com'), (YT_DLP,)),
         ('instagram', 'Instagram', 'browser_session', 'builtin_browser', 'instagram', ('instagram.com', 'www.instagram.com'), (YT_DLP,)),
         ('tiktok', 'TikTok', 'browser_session', 'builtin_browser', 'tiktok', ('tiktok.com', 'www.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'), (YT_DLP,)),
         ('wechat_mp', '微信公众号', 'browser_session', 'builtin_browser', 'wechat', ('mp.weixin.qq.com',), ()),
-        ('reddit', 'Reddit', 'browser_session', 'builtin_browser', 'reddit', ('reddit.com', 'www.reddit.com', 'old.reddit.com', 'redd.it'), ()),
     )
+    register(PlatformSpec(
+        'youtube', 'YouTube', 'none', 'oss_wrapper', True, True, 'youtube',
+        hosts=('youtube.com', 'www.youtube.com', 'youtu.be', 'm.youtube.com'),
+        link_hosts=('youtube.com', 'www.youtube.com', 'youtu.be', 'm.youtube.com'),
+        media_hosts=('googlevideo.com', 'ytimg.com', 'youtube.com'), referer='https://www.youtube.com/',
+        mode_attr='adapter_youtube_mode', external_tools=(YT_DLP, TRANSCRIPT_API),
+        notes='yt-dlp 读取频道和字幕。遇到登录确认或 403 时停止，可选用用户自己的 Cookie 文件。不处理验证码。',
+    ))
+    register(PlatformSpec(
+        'reddit', 'Reddit', 'browser_session', 'builtin_browser', True, True, 'reddit',
+        hosts=('reddit.com', 'www.reddit.com', 'old.reddit.com'),
+        link_hosts=('reddit.com', 'www.reddit.com', 'old.reddit.com', 'redd.it'),
+        media_hosts=('redd.it', 'redditmedia.com', 'reddituploads.com', 'reddit.com'), referer='https://www.reddit.com/',
+        mode_attr='adapter_reddit_mode', channel_attr='reddit_browser_channel', node_attr='reddit_node_path',
+        login_script='reddit-login.cjs', session_attr='reddit_session_file', external_tools=(PRAW,),
+        notes='本机浏览器会话读取帖子列表。不采集评论。可选免费 PRAW client_id。',
+    ))
     register(PlatformSpec(
         'apple_podcasts', 'Apple Podcasts', 'none', 'rss', True, True, 'apple_podcasts',
         hosts=('podcasts.apple.com', 'itunes.apple.com'),
@@ -223,6 +240,26 @@ def parse_profile(url: str, platform=None):
         if re.fullmatch(r'[A-Za-z0-9_-]{4,80}', token or ''):
             identity = 'feed:https://feed.xyzfm.space/' + token
             normalized = 'https://feed.xyzfm.space/' + token
+    elif host in {'youtube.com', 'www.youtube.com', 'm.youtube.com'}:
+        detected = 'youtube'
+        channel = re.fullmatch(r'/channel/(UC[\w-]{22})/?', parts.path)
+        handle = re.fullmatch(r'/@([\w.-]{3,30})/?', parts.path)
+        if channel:
+            identity = channel.group(1)
+            normalized = urlunsplit(('https', 'www.youtube.com', '/channel/' + identity, '', ''))
+        elif handle:
+            identity = '@' + handle.group(1)
+            normalized = urlunsplit(('https', 'www.youtube.com', '/@' + handle.group(1), '', ''))
+    elif host in {'reddit.com', 'www.reddit.com', 'old.reddit.com'}:
+        detected = 'reddit'
+        sub = re.fullmatch(r'/r/([\w-]{2,30})/?', parts.path)
+        user = re.fullmatch(r'/(?:user|u)/([\w-]{2,30})/?', parts.path)
+        if sub:
+            identity = 'r/' + sub.group(1)
+            normalized = urlunsplit(('https', 'www.reddit.com', '/r/' + sub.group(1), '', ''))
+        elif user:
+            identity = 'user/' + user.group(1)
+            normalized = urlunsplit(('https', 'www.reddit.com', '/user/' + user.group(1), '', ''))
     elif host == 'example.invalid':
         match = re.fullmatch(r'/mock/(douyin|xiaohongshu)/user/([\w-]+)/?', parts.path)
         if match:

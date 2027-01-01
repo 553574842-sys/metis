@@ -289,7 +289,9 @@ function PlatformSettingsPanel() {
             <Badge tone={feedOnly ? (config.enabled ? 'success' : 'subtle') : logged ? 'success' : state?.login_running ? 'warning' : 'subtle'}>{feedOnly ? (config.enabled ? '已启用' : '未启用') : logged ? '已登录' : state?.login_running ? '等待登录' : '未登录'}</Badge>
           </div>
           <div className="platform-card-body">
-            {feedOnly ? <p className="notice">公开订阅源，无需登录。启用后可添加节目主页并增量更新单集。</p> : !state?.node_available && <p className="notice">未找到 Node.js，登录功能暂不可用。请安装 Node.js 或配置路径。</p>}
+            {platform === 'youtube' ? <p className="notice">使用 yt-dlp 读取公开频道。若出现登录确认或 403，可填写你自己导出的 Cookie 文件路径。系统不会处理验证码。</p> : feedOnly ? <p className="notice">公开订阅源，无需登录。启用后可添加节目主页并增量更新单集。</p> : !state?.node_available && <p className="notice">未找到 Node.js，登录功能暂不可用。请安装 Node.js 或配置路径。</p>}
+            {platform === 'youtube' && <label>Cookie 文件路径（可选）<input aria-label="YouTube Cookie 文件路径" placeholder="runtime/youtube-cookies.txt" onBlur={e => void update(platform, { cookie_file: e.target.value, enabled: config.enabled })} /></label>}
+            {platform === 'reddit' && <label>PRAW client_id（可选）<input aria-label="Reddit client_id" placeholder="免费 script 应用的 client_id" onBlur={e => void update(platform, { client_id: e.target.value, enabled: config.enabled })} /></label>}
             <div className="platform-card-row">
               {!feedOnly && <label>浏览器<select aria-label={`${platformLabels[platform]}浏览器`} value={config.channel} disabled={busy === platform} onChange={e => void update(platform, { channel: e.target.value, enabled: config.enabled })}><option value="msedge">Microsoft Edge</option><option value="chrome">Google Chrome</option><option value="chromium">内置 Chromium</option></select></label>}
               <span className="sync-auto"><span>启用采集</span><button type="button" className="switch" aria-label={config.enabled ? `关闭${platformLabels[platform]}采集` : `开启${platformLabels[platform]}采集`} aria-pressed={config.enabled} disabled={busy === platform} onClick={() => void update(platform, { enabled: !config.enabled, channel: config.channel })}><span className="switch-thumb" /></button></span>
