@@ -2,7 +2,7 @@
 
 | 属性 | 内容 |
 |---|---|
-| 文档类型 | 设计规划（本轮只规划，不实现新平台） |
+| 文档类型 | 设计规划。P0 底座与 P1 播客另开实现 PR；本文按 2027-01-01 开源调研更新为免费方案 |
 | 日期 | 2027-01-01 |
 | 范围 | 在现有抖音 / 小红书抓取学习之上，规划 YouTube、B站、X/Twitter、Instagram、TikTok、微信公众号、小宇宙、Apple Podcasts、Reddit |
 | 代码基线 | `main` 当前提交；对照 2026-11-28「Clarify unimplemented Xiaohongshu platform access」 |
@@ -17,8 +17,9 @@
 1. **小红书并非仍停留在 11 月 28 日的「未实现」。** 当天 README 写明：站内搜索、真实账号作品抓取、链接自动采集都没有可用接入。之后 `feat/xhs-browser-collector` 实现了本机浏览器采集，并于 2026-12-26 随工作台改版进入 `main`。当前代码已有登录、主页扫描、图文/视频详情、媒体下载、贴链接采集、收藏/专辑同步和 MCP。**站内搜索仍未实现。** 默认配置仍是 Mock；真实采集要打开 `ADAPTER_XHS_MODE=browser` 与 `PLATFORM_REQUESTS_ENABLED`。仓库内测试以契约和夹具为主，不能代替本轮实机复验。
 2. **抖音真实采集已落地，但能力不对称。** 本机浏览器可扫主页、取详情、下媒体；官方 CLI 可同步**当前授权账号自己的收藏**并优先取文本。2026-12-05 记录显示，他人视频的官方文本后来返回「只能查自己的视频」，系统记为 `CLI_TEXT_OWN_ONLY` 并回退媒体采集。夜间限量批次只接受抖音。
 3. **现有 `PlatformAdapter` 协议可以复用，调度却是双平台硬编码。** `adapter_for()` 非抖音即小红书；链接采集、人工导入、媒体域名白名单、设置页、收件箱来源链接都按这两个平台写死。新增平台前必须先做注册表重构，并补上 `audio` 内容类型。
-4. **九个平台不能共用一种抓取方式。** 播客走公开 RSS；YouTube / X / Reddit / Instagram 优先官方接口，且官方接口往往拿不到他人成片或字幕；B站、TikTok、公众号历史列表缺少可用的官方「读别人内容」接口，浏览器采集又与平台协议冲突。规划按「官方或公开源优先，普通浏览器会话其次，验证码即停」排序。
-5. **建议顺序：** 先重构适配器与音频管线 → Apple Podcasts 与小宇宙 → YouTube 与 Reddit 的官方文本/元数据 → 公众号单篇链接 → X 官方 API → B站、TikTok、Instagram 在单独合规确认后再做深度采集。
+4. **只使用免费路径，并复用许可证宽松的开源项目。** 不接入付费 API，包括 X 按量计费接口。随仓库捆绑的依赖只用 Unlicense、MIT、BSD、ISC 一类宽松许可证；不捆绑 GPL/AGPL 项目（gallery-dl、yutto、Bili23、RSSHub）。已停止维护或收到律师函的项目不采用：MediaCrawler、bilibili-api、bilibili-API-collect、BBDown、snscrape、twikit。
+5. **负责人已决定：** B站、TikTok、Instagram、Reddit 使用与抖音相同的本机浏览器会话。项目独立登录，不逆向签名，遇到验证码或验证页即停止，不采集评论。负责人接受相应平台条款风险。
+6. **建议顺序：** P0 注册表与音频管线 → P1 Apple Podcasts 与小宇宙 → 其后按免费开源包装接入 YouTube、B站、TikTok、Instagram、X、Reddit、公众号单篇。
 
 ---
 
@@ -197,10 +198,11 @@ PlatformSpec
 |---|---|---|
 | A 官方 API / 公开目录 | 开发者密钥、OAuth、iTunes Lookup、发布者 RSS | YouTube 元数据、X、Reddit、Instagram Business Discovery、Apple Podcasts、小宇宙 RSS |
 | B 用户提交的公开链接 | 只取用户给出的单篇/单集，不枚举全站 | 公众号文章、单条视频链接 |
-| C 本机普通浏览器会话 | 与现有抖音/小红书相同：项目独立登录、不逆向签名、不破解验证码、评论请求拦截 | 仅在官方接口覆盖不到、且产品负责人接受对应平台协议风险后启用 |
-| D 人工导入 | 用户提供有权使用的文本、图片、音视频 | 所有平台的兜底 |
+| C 本机普通浏览器会话 | 与现有抖音/小红书相同：项目独立登录、不逆向签名、不破解验证码、评论请求拦截 | B站、TikTok、Instagram、Reddit；公众号单篇在普通 HTTP 被拦时 |
+| D 免费开源工具包装 | 适配器只做薄包装。依赖可选、版本固定、许可证记入注册表 | yt-dlp、feedparser、youtube-transcript-api、twscrape、instaloader、TikTok-Api、PRAW |
+| E 人工导入 | 用户提供有权使用的文本、图片、音视频 | 所有平台的兜底 |
 
-第三方按次计费的数据 API（历史上评估过的 TikHub 一类）继续不作为默认来源：其条款不保证获得原平台授权。
+不使用付费 API，也不使用按次计费的第三方数据接口。GPL/AGPL 工具不作为捆绑依赖。
 
 ### 3.4 媒体与音频
 
@@ -232,25 +234,27 @@ PlatformSpec
 
 ## 4. 九个平台接入方案
 
-共同规则：不采集评论与互动数；不绕过付费墙、登录墙、验证码；用户指定账号或链接才跟踪；失败显示原因。工作量：S 为主要是解析与入库，M 为要接官方 API 或浏览器会话并补测试，L 为官方能力缺口大、风控强或合规需单独决策。
+共同规则：只走免费路径；不采集评论与互动数；不绕过付费墙、登录墙、验证码；用户指定账号或链接才跟踪；失败显示原因。开源调研核对日期为 2027-01-01。工作量：S 为解析与入库，M 为要接浏览器会话或开源工具并补测试，L 为风控强或覆盖不稳定。
+
+捆绑依赖只接受宽松许可证。yt-dlp 需要 ffmpeg，以及可用的 JS 运行时；桌面版可使用 Electron 自带的 Node。
 
 ### 4.1 总表
 
-| 平台 | 推荐方法 | 可得内容 | 认证与费用 | 反爬 / 稳定性 | 协议要点 | 工作量 |
+| 平台 | 推荐方法 | 可得内容 | 认证与费用 | 反爬 / 稳定性 | 许可证与协议 | 工作量 |
 |---|---|---|---|---|---|---|
-| Apple Podcasts | iTunes Search/Lookup 取 `feedUrl`，再拉发布者 RSS | 节目标题、单集标题、shownotes、封面、音频 enclosure；约 13%–22% 的 feed 带 `podcast:transcript`；无字幕则 ASR | 无需密钥；Lookup 约 20 次/分钟 | 低。RSS 可能被发布者截断，Lookup 最多约 200 集且不能翻页 | 音频版权归节目方；私人学习仍应只保留转写与必要元数据 | S |
-| 小宇宙 | 优先节目官方 RSS `feed.xyzfm.space`；用户也可直接贴 RSS 或单集链接 | 与通用播客相同：shownotes、封面、音频；对外 RSS 的 shownotes 可能被截断到约 500 字；逐字稿不在 RSS 里保证提供 | 公开 RSS 无需登录 | 低到中。网页版通常只公开最近约 15 集；无官方 feed 时历史不全 | 与播客相同；不爬评论 | S，无 RSS 的节目为 M |
-| YouTube | 官方 Data API 做频道上传列表和元数据；字幕与成片不走未公开接口 | API：标题、简介、发布时间、频道、时长。他人视频的 `captions.download` 会 403。画面与语音需另有合法媒体来源，否则只能做文本学习 | API Key；默认每天 10000 单位，`playlistItems.list` / `videos.list` 成本低。下载他人字幕无官方配额可买 | 官方 API 稳定。页面抓取和第三方下载会被限流，且违反开发者政策中的 scraping 与禁止下载视听内容条款 | 使用 API 即受 YouTube API 政策约束：禁止爬取，禁止未经书面批准下载、缓存视听内容。服务条款也限制自动化访问 | 元数据 M；深度声画 L 且需合规决策 |
-| Reddit | 获批后的官方 Data API（OAuth）；公开列表可评估官方 RSS 是否仍可用 | 帖子标题、正文、外链、图片、Reddit 托管视频；评论按 PRD 不入库 | 2025-11 起新客户端需审批；免费非商业约 100 次/分钟。商业用途要合同。有记录称新的公开申请窗口已收紧，无书面协议的访问可能在 2027-03 进一步受限 | 中。无 OAuth 的匿名接口会被拦截 | 私人自用是否算 non-commercial 要以申请时 Reddit 的判定为准，不能自行假定免费 | M，审批等待可能长于开发 |
-| 微信公众号 | 官方接口只用于**自己的**已认证账号。他人文章以用户粘贴的公开链接做单篇阅读；账号历史列表不作为第一期目标 | 单篇：标题、作者、公众号名、发布时间、正文、图片。无官方字幕；文内音视频经常只是占位 | 自己的账号：AppID/AppSecret，认证主体限制，列表接口有日配额。他人文章无官方读取接口 | 中。公开短链通常可读；频繁访问会出验证页。长参数链接更容易被拦 | 公众平台协议限制爬虫获取数据。只处理用户主动提交的公开文章，遇到验证即停，不破解 | 单篇 M；按号历史 L |
-| X / Twitter | **只用官方 API**，按量计费 | 帖文正文、作者、时间、图片与视频的媒体字段（以当时 API 返回为准）。视频无平台字幕保证，需要媒体时再 ASR | 2026 年起取消旧的 Basic/Pro 月费，改为预充值按量。公开报道的读帖价格约为每条返回帖文 0.005 美元，读用户约 0.010 美元；以开发者控制台为准。按量读取有月度上限，更高要走 Enterprise | API 稳定但贵。浏览器或非 API 自动化被开发者指南列为可导致永久停用 | 服务条款禁止未经书面同意的爬取；开发者协议禁止用内容训练基础模型。Metis 的「学习」是本地检索与摘要，实施前仍需核对是否落入其限制 | M |
-| B站 | 开放平台面向已授权账号的稿件管理，不能当作「读取任意 UP 主」接口。任意 UP 主深度采集缺少合规的官方读取通道 | 公开页可见标题、简介、分 P、封面。字幕接口在未登录时通常为空。弹幕按 PRD 不采集 | 开放平台需应用与授权。网页登录可提高可见范围，但不等于获得下载许可 | 高。2026 年多个下载与接口文档项目收到律师函后停更 | 用户协议 5.6(3) 禁止未经书面许可用自动程序获取平台内容。深度下载风险高 | 仅元数据 M；深度采集 L，默认不做自动下载 |
-| TikTok | 官方 Display API 只覆盖授权用户自己的视频；Research API 仅限合格的非营利研究；oEmbed 只够嵌入，不够学习 | 自己的视频：描述、封面、时长等。他人视频没有对等的官方全文/字幕接口。Research API 的 `voice_to_text` 不适用于本产品 | Display API 需开发者应用与用户授权。无面向普通私人知识库的公开读他人视频接口 | 高。页面与非官方接口变动频繁 | 与抖音类似，自动化访问受平台条款约束。不把研究接口或第三方下载站当生产依赖 | L |
-| Instagram | 官方路径：用户自己的专业账号 + Business Discovery，读取**其他专业账号**的公开媒体字段。个人号、年龄限制账号不在范围内 | 标题式 caption、媒体类型、永久链接、时间；`media_url` 在版权音乐或作者关闭下载时会缺失。无字幕，视频需在合法拿到媒体后 ASR。oEmbed 无 token 时约每小时 1000 次，但只返回嵌入 HTML | 需要 Meta 应用、Facebook 登录、专业账号与相应权限。Business Discovery 走平台级限额，约每小时 200 次 × 应用日活用户；单人自用接近每小时 200 次 | 官方接口中等。网页与非官方下载风控高；公开资料显示用户主页类提取器并不稳定 | 只使用官方允许的字段；不把 Graph 返回的媒体 ID 再拿去二次抓取。缺失 `media_url` 时保留链接并允许人工导入 | L |
+| Apple Podcasts | iTunes Lookup 取 `feedUrl`，再用 feedparser（BSD）或 podcastparser（ISC）解析 RSS | 节目与单集标题、shownotes、封面、enclosure 音频；部分 feed 带 `podcast:transcript`；否则 ASR | 免费，无需登录 | 低。RSS 可能被发布者截断 | 音频版权归节目方 | S |
+| 小宇宙 | 公开节目页 `__NEXT_DATA__`（单集、`media.xyzcdn.net` 音频、shownotes）；若有官方 RSS `feed.xyzfm.space` 则优先 RSS | 标题、shownotes、封面、音频。页面和 RSS 都不保证逐字稿，无文稿则 ASR | 免费，无需登录 | 低到中。无 RSS 时以公开页实际给出的单集为准，不把未展示的历史当成已覆盖 | 与播客相同 | S |
+| YouTube | yt-dlp（Unlicense，按调研固定 2026.12.12）读取频道列表、视频和字幕。字幕失败时用 youtube-transcript-api（MIT） | 标题、简介、字幕或自动字幕、音视频。无字幕则 ASR | 免费。公开内容通常不必登录 | 中。依赖 yt-dlp 跟进站点变化 | 不使用付费转写接口。YouTube 条款限制自动下载，负责人按私人学习使用并接受该风险 | M |
+| Reddit | 本机浏览器会话读取公开 `.json` / RSS，方式同抖音。服务器匿名请求已出现 403/429。可选 PRAW（BSD-2）加免费 script OAuth 应用 | 帖子标题、正文、外链、图片、视频。评论不入库 | 免费。浏览器会话或用户自己的免费 OAuth 应用 | 中。匿名接口会被拦截 | 不走付费或需商务审批的数据合同 | M |
+| 微信公众号 | 用户粘贴单篇公开链接，按 jackwener/wechat-article-to-markdown（MIT，Camoufox）的思路读取正文 | 标题、作者、公众号名、时间、正文、图片 | 免费。单篇公开链接 | 中。验证页出现即停止 | 不部署 we-mp-rss。wechat-article-exporter 已于 2026-07-30 停止，历史列表不做 | 单篇 M；按号历史不做 |
+| X / Twitter | twscrape（MIT，v0.22.0）读取已登录 Cookie `auth_token` / `ct0`。视频用 yt-dlp | 帖文、作者、时间、图片、视频。无字幕则 ASR | 免费，但需要用户自己的登录 Cookie | 中到高，有封号风险 | 不使用付费 X API | M |
+| B站 | 本机浏览器会话，方式同抖音。yt-dlp 可作空间列表和视频的辅助；字幕需要登录 Cookie | 标题、简介、分 P、封面、视频；登录后才可能有字幕。弹幕不采集 | 免费。项目独立登录 | 高。存在 412 / -352 风控，遇到即停止 | 不使用已停更或收到律师函的 bilibili-api、BBDown、yutto、Bili23 | L |
+| TikTok | 本机浏览器会话，方式同抖音。yt-dlp 读取用户页、视频和字幕；失败时回退 TikTok-Api（MIT，Playwright） | 描述、封面、字幕、视频。无字幕则 ASR | 免费。项目独立登录 | 高 | 不使用付费接口 | L |
+| Instagram | 本机浏览器会话，方式同抖音。yt-dlp 只稳定覆盖单条公开帖；主页提取器当前不可用。可选 instaloader（MIT，4.16.2），需要 `sessionid`，且不稳定 | 说明文字、图片、视频。无字幕则 ASR | 免费。项目独立登录 | 高 | 不使用付费 Graph 配额作为前提 | L |
 
 ### 4.2 Apple Podcasts
 
-**做法。** 用户粘贴 `podcasts.apple.com/.../id<数字>` 或 RSS。服务端调用 `https://itunes.apple.com/lookup?id=` 读取 `feedUrl`、节目名、作者、封面。然后按普通 HTTP 拉取该 RSS，用 GUID 作为 `platform_work_id`。Lookup 的 `entity=podcastEpisode` 只作最近单集补充，完整列表以 RSS 为准，并用 `trackCount` 与实际条数对比，覆盖不足时写明。
+**做法。** 用户粘贴 `podcasts.apple.com/.../id<数字>` 或 RSS。服务端调用 `https://itunes.apple.com/lookup?id=` 读取 `feedUrl`、节目名、作者、封面。然后拉取该 RSS，用 feedparser 解析，GUID 作为单集身份。Lookup 的最近单集接口只作补充，完整列表以 RSS 为准。
 
 **内容。** `content_type=audio`。shownotes 进 `body_text`。若存在 `podcast:transcript`，下载 VTT/SRT/纯文本并作为官方文本；否则下载 enclosure，切片 ASR。封面长期保存。不抓听众评论。
 
@@ -260,7 +264,7 @@ PlatformSpec
 
 ### 4.3 小宇宙
 
-**做法。** 节目若提供 `https://feed.xyzfm.space/<id>`，与 Apple Podcasts 共用 RSS 适配器，平台 ID 仍记 `xiaoyuzhou`，来源链接保留小宇宙节目页或单集页。用户只给了 `xiaoyuzhoufm.com/podcast/<id>` 时：先读公开节目页上的 RSS 地址；读不到则请用户粘贴 RSS，或仅导入页上公开的最近单集，并标明历史不完整。
+**做法。** 用户粘贴 `xiaoyuzhoufm.com/podcast/<id>`、单集页或 `feed.xyzfm.space` RSS。有官方 RSS 时与 Apple Podcasts 共用解析。没有 RSS 时读取公开节目页的 `__NEXT_DATA__`，取出单集、shownotes 和 `media.xyzcdn.net` 音频地址。页面没有给出的历史不补爬。
 
 **内容。** 音频、标题、shownotes、封面。对外 RSS 的 shownotes 可能被截断，详情里保留「简介可能不完整」。小宇宙页面上的文稿若需额外打开单集页，放到第二步，且只处理用户已订阅的节目，频率要低。无文稿则 ASR。
 
@@ -268,71 +272,45 @@ PlatformSpec
 
 ### 4.4 YouTube
 
-**做法（第一期，可交付）。** Google Cloud API Key + YouTube Data API v3：
+**做法。** 用 yt-dlp 读取用户指定频道的上传列表和单条视频，并尽量取得字幕。字幕不可用时再试 youtube-transcript-api。仍没有文本时，下载音频走现有 ASR。yt-dlp 作为可选依赖，版本固定，许可证为 Unlicense。需要 ffmpeg；部分解析需要 JS 运行时。
 
-- 频道：`channels.list` 解析 handle / channel id，读取 uploads 播放列表。
-- 列表：`playlistItems.list` 分页，游标用 `pageToken`。
-- 详情：`videos.list` 取标题、简介、发布时间、时长。简介作为 `body_text`，`processing_mode=text`。
-- `captions.list` 只能知道有没有字幕轨，拿不到他人字幕正文。界面写明「官方接口不能下载他人字幕」。
-
-默认 10000 单位/天对「订阅少量频道、每天增量」足够。`search.list` 有单独的每日次数上限，本产品用频道上传列表，不依赖搜索。
-
-**深度声画。** YouTube API 开发者政策禁止爬取，并禁止未经书面批准下载或存储视听内容。`captions.download` 只对有编辑权限的自有视频开放。因此第一期**不**把 yt-dlp 或页面字幕抓取列为默认实现。若以后要做语音和画面，只接受：用户上传自己有权使用的文件；或权利人授权；或 YouTube 书面许可。在此之前，作品状态可以是「文本已学习，声画未获取」。
-
-**Shorts 与直播回放。** 先按普通视频元数据处理；直播中的内容不采集。
+**不做的。** 不接付费转写。不把直播中的内容入库。失败时保留链接，允许人工导入。
 
 ### 4.5 Reddit
 
-**做法。** 以用户指定的 subreddit 或用户主页为「创作者」。申请 Data API 客户端，OAuth 后读取 listing。`platform_work_id` 用帖子 id。正文、标题、外链、图片、Reddit 视频进入现有图文/视频管线。评论线程不请求。
+**做法。** 用户指定 subreddit 或用户主页。本机独立浏览器会话打开公开列表，读取页面给出的 `.json` 或 RSS。服务器直接匿名请求在调研中返回 403/429，因此不把匿名 HTTP 当作主路径。可选 PRAW，使用用户自己申请的免费 script 应用。
 
-**RSS。** 部分公开列表曾提供 `.rss`。若接入时仍可用且条款允许，可作无密钥的只读补充；一旦需要登录或返回拦截，立即停用，不改走匿名 JSON 爬取。
-
-**审批。** 开发可能先于审批完成，但在获批前功能保持关闭，界面显示「等待 Reddit API 审批」。私人本地知识库是否符合免费非商业条款，以申请材料和 Reddit 回复为准。
+**内容。** 标题、正文、外链、图片和 Reddit 视频。评论不请求。
 
 ### 4.6 微信公众号
 
 **自己的账号。** 若用户运营已认证公众号，可用官方「已发布列表 / 文章详情」导入自己的文章。个人主体与未认证账号的相关接口权限已收回，不能作为通用方案。该路径读不到别人的号。
 
-**他人文章（推荐的第一期）。** 用户粘贴 `https://mp.weixin.qq.com/s/...` 短链。用普通浏览器会话打开公开文章页，读取标题、公众号名、时间、正文和图片。遇到「环境异常 / 去验证」、已删除、仅粉丝可见或付费，记录失败并停止。不破解验证码，不把搜狗微信搜索当作账号历史枚举器。
+**他人文章。** 用户粘贴 `https://mp.weixin.qq.com/s/...` 短链。按 wechat-article-to-markdown 的公开文章读取思路取得标题、公众号名、时间和正文。遇到验证、已删除、仅粉丝可见或付费即停止。不破解验证码。
 
-**账号历史。** 官方没有「列出任意公众号全部历史」的接口。自动追踪某个号需要单独评估，不放进第一期。用户可批量粘贴文章链接。
+**账号历史。** 免费条件下不可行。wechat-article-exporter 已停止维护，不部署 we-mp-rss。用户可批量粘贴文章链接。
 
 **图片。** 微信图片有防盗链。下载失败时保留正文，图片标为未获取，允许用户补传，不把失败文章标成已完成。
 
 ### 4.7 X / Twitter
 
-**做法。** 用户提供开发者账号并预充值。跟踪对象是用户主页；「作品」是帖文。官方 API 读取用户帖文列表与单帖。纯文本帖 `content_type=text`，带图为 `image`，带视频为 `video`。互动数丢弃。回复串是否算独立作品：默认只收用户指定账号自己发布的帖，不收评论区。
+**做法。** 不使用付费 X API。用 twscrape 读取用户指定账号的帖文，登录态来自用户自己的 Cookie。带视频的帖文再用 yt-dlp 取视频。只收该账号自己发布的帖，不收评论区。互动数丢弃。
 
-**费用控制。** 设置页展示估算：历史回填条数 × 单条读取单价，并设每月条数上限。默认先做增量，历史回填需用户确认。价格以控制台为准，文档中的 0.005 美元只作规划参考。
-
-**媒体。** API 若返回可下载的媒体地址，再走下载与 ASR；没有地址则只保存文本和帖文链接。不使用浏览器自动化，因为现行开发者指南将非 API 自动化列为可导致永久停用。
+**风险。** Cookie 失效或账号受限时停止，并提示重新登录。
 
 ### 4.8 B站
 
-**官方能力。** `open.bilibili.com` 提供账号授权、用户公开信息和**已授权账号自己的**稿件管理，没有面向本产品的「读取任意 UP 主全部投稿并下载」接口。
+**做法。** 与抖音相同：项目独立浏览器登录，读取用户指定 UP 主的公开投稿和单条视频。不逆向签名，不破解验证码。yt-dlp 可作为列表和取流的辅助；字幕在未登录时通常不可用，登录 Cookie 只来自项目会话。遇到 412、-352 或验证页即停止。
 
-**规划立场。** 在获得 B站书面许可或权利人授权前，不实现自动下载、不实现字幕拉取、不接入以绕过签名或登录限制为目的的第三方下载器。2026 年相关开源下载项目被律师函指向的行为，包括突破登录态、绕过签名、抓取字幕，与本项目「不规避访问控制」的既有边界冲突。
-
-**可先做的低风险部分。** 用户粘贴 BV 链接后，仅保存用户提供的标题、简介和链接；或走人工导入。UP 主空间的自动历史扫描单独立项，需产品负责人确认协议风险后再开发。多 P 视频若未来获准采集，每一 P 用 `bvid+cid` 区分，避免只按 BV 去重导致分 P 丢失。
+多 P 视频用 `bvid` 加分 P 标识区分。不捆绑 yutto、Bili23、BBDown，也不使用已停更的 bilibili-api。
 
 ### 4.9 TikTok
 
-**官方能力。** Display API 的 `video.list` 面向授权用户自己的视频，字段包括描述、封面、时长、分享链接，描述长度有限，且不含他人视频库。Research API 不对普通私人知识库开放。oEmbed 可确认公开视频并用于展示，但当前响应不足以支撑学习（缺少稳定的正文与媒体）。
-
-**规划立场。** 与抖音代码相似，不代表可以直接复用抖音采集器。TikTok 国际站的登录、域名和风控不同。第一期只做：识别 TikTok 链接、保存用户提交的说明、人工导入视频文件。自动拉取他人作品列为后期，且需单独的访问评估，不默认打开浏览器采集。
+**做法。** 与抖音相同的本机浏览器会话，读取用户指定账号和单条视频。yt-dlp 负责用户页、视频和字幕；yt-dlp 失败时再试 TikTok-Api。无字幕则 ASR。国际站与抖音采集器分开实现。
 
 ### 4.10 Instagram
 
-**官方能力。** 用户连接自己的 Instagram 专业账号后，Business Discovery 可按用户名读取其他**专业账号**的公开媒体列表与 caption。个人账号、年龄限制账号会查不到。`media_url` 可能缺失，此时不能假装已下载视频。
-
-**规划。** 
-
-1. 设置页连接 Meta 应用与专业账号。
-2. 用户添加专业账号主页后，按游标拉取 caption 与可用媒体。
-3. 无 `media_url` 的条目以文本/封面入库，并提示可人工导入。
-4. 单人使用时按约每小时 200 次调用做分页节流。
-5. 不把 oEmbed HTML 当作正文来源。
-6. 非官方主页抓取不作为默认方案。
+**做法。** 与抖音相同的本机浏览器会话，读取用户指定主页和单条公开帖。yt-dlp 目前只适合单条帖子，主页列表以浏览器会话为准。instaloader 仅作可选补充，需要用户会话，且可能失效。
 
 ---
 
@@ -343,12 +321,12 @@ PlatformSpec
 | 阶段 | 内容 | 完成标准 |
 |---|---|---|
 | P0 底座 | 平台注册表；去掉「非抖音即小红书」；`audio` 类型与 `prepare_audio`；下载域名按平台注册；前端平台名/筛选改为注册表；来源链接改用已存 URL | 抖音、小红书回归通过；未知平台被拒绝而不是误走小红书 |
-| P1 播客 | Apple Podcasts、小宇宙 RSS；播客设置无需登录 | 能添加节目、增量更新、转写或导入逐字稿、检索到单集知识 |
-| P2 官方文本源 | YouTube Data API 元数据与简介；Reddit 在 API 获批后接入帖文 | 频道/社区可扫描；YouTube 明确标示声画未获取 |
-| P3 单篇与付费 API | 公众号公开文章链接；X 官方 API（含费用上限） | 贴链接可入库；X 未配置密钥时功能关闭 |
-| P4 高风险平台 | Instagram Business Discovery；B站与 TikTok 仅在合规结论允许后做自动采集 | 每平台单独验收记录；未批准则保持人工导入 |
+| P1 播客 | Apple Podcasts（Lookup + RSS）与小宇宙（公开页或 RSS）；设置卡片无需登录 | 能添加节目、增量更新、下载音频、有逐字稿则直接使用，否则 ASR |
+| P2 免费视频源 | YouTube：yt-dlp 与字幕回退 | 频道可扫描，字幕或 ASR 能入库 |
+| P3 浏览器会话 | B站、TikTok、Instagram、Reddit，方式同抖音 | 独立登录、验证即停、不采评论 |
+| P4 其余免费路径 | X 用 twscrape；公众号只做用户提交的单篇链接 | 不接付费 API；公众号不做历史列表 |
 
-P1 放在最前，是因为 RSS 与现有「下载媒体 → ASR → 知识入库」最接近，且不依赖登录对抗。YouTube 先做官方元数据，是为了尽快覆盖长视频知识，同时避免一上来就下载成片。B站、TikTok、Instagram 放在最后，是因为官方接口覆盖不足或授权链更长。
+P1 放在最前，因为公开 RSS 和播客页不需要登录，并能直接进入已有音频管线。
 
 每一期都保留人工导入。新平台在真实样本跑通前，能力矩阵保持 `not_tested` 或 `limited`，不写「已支持全量历史」。
 
@@ -367,10 +345,9 @@ P1 放在最前，是因为 RSS 与现有「下载媒体 → ASR → 知识入�
 
 | 认证类型 | 界面 |
 |---|---|
-| 无需登录（播客 RSS、Apple Lookup） | 启用开关、最近一次拉取时间、失败原因 |
-| API Key（YouTube） | 密钥是否已保存、配额用尽提示、测试连接 |
-| OAuth / 开发者应用（Reddit、X、Instagram、公众号自己的账号） | 连接、过期时间、重新授权、费用或审批状态 |
-| 浏览器会话（现有抖音、小红书；公众号单篇若采用浏览器） | 保持现有登录按钮，并显示有头/无头与最近验证失败 |
+| 无需登录（Apple Podcasts、小宇宙、YouTube 公开内容） | 启用开关、所用开源工具是否可用、最近一次失败原因 |
+| 浏览器会话或用户 Cookie（抖音、小红书、B站、TikTok、Instagram、Reddit、X） | 登录按钮或 Cookie 是否已保存，以及最近一次验证失败 |
+| 可选免费 OAuth（Reddit 的 PRAW） | 仅在用户选择时显示，不作为默认前提 |
 | 官方 CLI（抖音收藏） | 保持现有二维码授权 |
 
 密钥只存本机，界面只显示是否已设置。未启用的平台不出现在总览的「待登录」清单里。
@@ -396,7 +373,8 @@ P1 放在最前，是因为 RSS 与现有「下载媒体 → ASR → 知识入�
 ## 6. 明确不在本轮实施的事项
 
 - 不在本规划提交中实现九个平台的采集代码。
-- 不把第三方付费采集 API 设为默认数据源。
+- 不接入付费 API，包括 X 按量接口和需商务合同的数据接口。
+- 不捆绑 GPL/AGPL 采集器，不采用已停止维护或已被律师函指向停更的项目。
 - 不采集评论、弹幕和互动指标。
 - 不为绕过验证码、签名或登录限制编写对抗逻辑。
 - 不在未完成 P0 前并行铺开多个平台，否则每个平台都会复制一套双平台硬编码。
@@ -406,12 +384,7 @@ P1 放在最前，是因为 RSS 与现有「下载媒体 → ASR → 知识入�
 ## 7. 参考
 
 - 仓库：`backend/app/adapters.py`、`douyin.py`、`xhs.py`、`pipeline.py`、`downloads.py`、`media.py`、`platform_auth.py`、`docs/ADAPTER_CAPABILITIES.md`、`docs/douyin-cli.md`、README 中的小红书说明。
-- YouTube Data API 配额与字幕权限：Google Developers 配额表；2026-12 官方问题跟踪中关于「无法下载非自有视频字幕」的说明；YouTube API Services Developer Policies 关于禁止爬取与禁止下载视听内容的条款。
-- X API 按量计费：X Developer 定价说明（2026 年由订阅档转为按量）。
-- Instagram Business Discovery 与 Graph 平台级限额：Meta for Developers。
-- Reddit Data API：Reddit Help 中的速率限制、OAuth 与商业用途说明。
-- 微信公众号官方接口限制：微信开放文档「发布能力」「接口限制说明」。
-- Apple iTunes Search/Lookup 与 Podcasting 2.0 `podcast:transcript`。
-- 小宇宙节目页公开的 `feed.xyzfm.space` RSS。
-- B站用户协议 5.6(3) 及 2026 年公开的项目停更说明。
-- TikTok Display API、Research API 与 oEmbed 文档。
+- 2027-01-01 开源调研：yt-dlp（Unlicense）、youtube-transcript-api（MIT）、twscrape（MIT）、instaloader（MIT）、TikTok-Api（MIT）、feedparser（BSD）、podcastparser（ISC）、PRAW（BSD-2）、wechat-article-to-markdown（MIT）。
+- 明确不采用：gallery-dl、yutto、Bili23、RSSHub（GPL/AGPL）；MediaCrawler、bilibili-api、bilibili-API-collect、BBDown、snscrape、twikit、wechat-article-exporter、we-mp-rss。
+- Apple iTunes Lookup 与 Podcasting 2.0 `podcast:transcript`。
+- 小宇宙公开节目页与 `feed.xyzfm.space` RSS。
