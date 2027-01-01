@@ -79,6 +79,7 @@ class Settings(BaseSettings):
     reddit_session_file: Path = ROOT / 'runtime' / 'reddit-session.json'
     reddit_browser_timeout: int = Field(default=60, ge=5, le=120)
     platform_requests_enabled: bool = False
+    creator_profile_sync_enabled: bool = False
     brain_sync_enabled: bool = False
     brain_base_url: str = 'http://127.0.0.1:8001'
     reflection_enabled: bool = False

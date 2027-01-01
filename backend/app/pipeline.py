@@ -90,6 +90,13 @@ def scan_creator(db, job):
         job.state = 'canceled'
         db.commit()
         return
+    from .saved_sync import profile_scan_allowed
+    if not profile_scan_allowed(creator):
+        scan.status = 'canceled'
+        scan.error = '账号平台默认只同步自己的收藏，他人主页扫描已关闭。'
+        job.state = 'canceled'
+        db.commit()
+        return
     adapter = adapter_for(creator.platform, creator.source_mode)
     scan.status = 'running'
     db.commit()
@@ -444,6 +451,9 @@ def execute_job(db, job):
     elif job.job_type == 'sync_favorites':
         from .favorites import sync_favorites
         sync_favorites(db, job)
+    elif job.job_type == 'sync_saved':
+        from .saved_sync import sync_saved
+        sync_saved(db, job)
     elif job.job_type == 'scan':
         scan_creator(db, job)
     elif job.job_type == 'capture':

@@ -71,7 +71,7 @@ async function collect(input) {
     if (input.action === 'list') {
       const hrefs = await page.$$eval('a[href]', nodes => nodes.map(node => node.href));
       const works = linksFrom(input.platform, hrefs);
-      return {works, next_cursor: null, coverage_state: 'platform_returned_end_not_completeness_proof', title: await page.title()};
+      return {works, hrefs, next_cursor: null, coverage_state: 'platform_returned_end_not_completeness_proof', title: await page.title()};
     }
     const description = await page.locator('meta[name="description"]').getAttribute('content').catch(() => '') || '';
     return {

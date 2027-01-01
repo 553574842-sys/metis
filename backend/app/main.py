@@ -280,6 +280,11 @@ def add_creator(db, payload):
     existing = db.scalar(select(Creator).where(Creator.normalized_profile_url == parsed['normalized_profile_url']))
     if existing:
         return existing, False
+    from .saved_sync import reject_profile_add
+    try:
+        reject_profile_add(parsed)
+    except ProcessingError as error:
+        raise HTTPException(422, error.message) from None
     from .platform_registry import adapter_mode
     mode = adapter_mode(parsed['platform'])
     if mode == 'mock' and urlsplit(parsed['normalized_profile_url']).hostname != 'example.invalid':
@@ -597,6 +602,21 @@ def douyin_cli_auth_complete():
         except ProcessingError:
             logged = False
     return {'status': raw, 'logged_in': logged}
+
+
+@api.get('/platforms/saved-sync', dependencies=[Depends(admin)])
+def platforms_saved_status():
+    from .saved_sync import saved_status
+    return saved_status()
+
+
+@api.post('/platforms/{platform}/saved-sync', dependencies=[Depends(admin)])
+def platforms_saved_sync(platform: str, request: Request, payload: FavoriteSyncInput | None = None, db=Depends(get_db)):
+    from .saved_sync import enqueue_saved_sync
+    job = enqueue_saved_sync(db, platform, (payload.processing_mode if payload else 'text'))
+    audit(db, request, 'sync_own_saved', 'platform', platform)
+    db.commit()
+    return {'job_id': job.id, 'state': job.state}
 
 
 @api.post('/douyin-cli/sync-favorites', dependencies=[Depends(admin)])
