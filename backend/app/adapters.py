@@ -1,7 +1,6 @@
-import re
 from dataclasses import dataclass
 from typing import Protocol
-from urllib.parse import urlsplit, urlunsplit, parse_qs
+from urllib.parse import urlsplit
 from .config import settings
 
 
@@ -36,42 +35,8 @@ def safe_url(url: str, allow_empty=False):
 
 
 def parse_profile(url: str, platform=None):
-    safe_url(url)
-    parts = urlsplit(url.strip())
-    host = parts.hostname.lower()
-    identity, detected, normalized = None, None, None
-    if host in {'www.douyin.com', 'douyin.com'}:
-        match = re.fullmatch(r'/user/([\w-]+)/?', parts.path)
-        detected = 'douyin'
-        if match:
-            identity = match.group(1)
-            normalized = urlunsplit((parts.scheme, host, parts.path.rstrip('/'), '', ''))
-    elif host in {'www.xiaohongshu.com', 'xiaohongshu.com'}:
-        detected = 'xiaohongshu'
-        board = re.fullmatch(r'/board/([0-9a-f]{24})/?', parts.path)
-        profile = re.fullmatch(r'/user/profile/([\w-]+)/?', parts.path)
-        if board:
-            # 收藏专辑（收藏夹）页：/board/<id>
-            identity = 'board:' + board.group(1)
-            normalized = urlunsplit((parts.scheme, host, '/board/' + board.group(1), '', ''))
-        elif profile and 'fav' in parse_qs(parts.query).get('tab', []):
-            # 自己的收藏页：/user/profile/<id>?tab=fav —— 读取已登录账号的收藏笔记
-            identity = 'favorites'
-            normalized = urlunsplit((parts.scheme, host, profile.group(0).rstrip('/'), 'tab=fav', ''))
-        elif profile:
-            identity = profile.group(1)
-            normalized = urlunsplit((parts.scheme, host, parts.path.rstrip('/'), '', ''))
-    elif host == 'example.invalid':
-        match = re.fullmatch(r'/mock/(douyin|xiaohongshu)/user/([\w-]+)/?', parts.path)
-        if match:
-            detected = match.group(1)
-            identity = match.group(2)
-            normalized = urlunsplit((parts.scheme, host, parts.path.rstrip('/'), '', ''))
-    else:
-        raise ValueError('请使用抖音 /user/ 或小红书 /user/profile/ 主页链接；小红书也可粘贴自己的收藏页（/user/profile/<ID>?tab=fav）或收藏专辑（/board/<ID>）链接。')
-    if not identity or (platform and platform != detected):
-        raise ValueError('无法识别创作者主页或平台不匹配')
-    return {'platform': detected, 'platform_creator_id': identity, 'normalized_profile_url': normalized}
+    from .platform_registry import parse_profile as parse_registered_profile
+    return parse_registered_profile(url, platform)
 
 
 # 只允许保存内容字段；上游其他字段在日志、模型请求和持久化前丢弃。
@@ -194,15 +159,24 @@ class ManualImportAdapter:
 
 
 def adapter_for(platform, source_mode=None):
-    mode = source_mode or (settings.adapter_douyin_mode if platform == 'douyin' else settings.adapter_xhs_mode)
-    return MockAdapter(platform) if mode == 'mock' else DouyinAdapter() if platform == 'douyin' else XiaohongshuAdapter()
+    from .platform_registry import adapter_mode, require_platform
+    spec = require_platform(platform, implemented=True)
+    mode = source_mode or adapter_mode(platform)
+    if mode == 'mock':
+        return MockAdapter(platform)
+    if spec.id == 'douyin':
+        return DouyinAdapter()
+    if spec.id == 'xiaohongshu':
+        return XiaohongshuAdapter()
+    raise ProcessingError('PLATFORM_NOT_IMPLEMENTED', f'{spec.label}采集尚未接入。', False)
 
 
 def capabilities():
-    rows = [{'platform': platform, 'mode': mode, 'real_status': 'not_tested',
+    from .platform_registry import adapter_mode, implemented_platforms
+    rows = [{'platform': spec.id, 'mode': adapter_mode(spec.id), 'real_status': 'not_tested',
              'capabilities': {key: 'not_tested' for key in ['creator_lookup', 'list_works', 'work_detail', 'download_image', 'temporary_video', 'authorization', 'original_link']},
              'message': 'Mock 使用本地虚构资料；真实平台权限、接口和覆盖范围尚未验证。人工导入可用。'}
-            for platform, mode in [('douyin', settings.adapter_douyin_mode), ('xiaohongshu', settings.adapter_xhs_mode)]]
+            for spec in implemented_platforms()]
     if settings.adapter_douyin_mode == 'browser':
         rows[0].update(real_status='limited', message='使用本机独立浏览器会话采集公开作品；历史分页需要有效登录，限制访问时会停止。覆盖范围以每次扫描记录为准。')
         rows[0]['capabilities'].update(list_works='browser_session', work_detail='browser_session',

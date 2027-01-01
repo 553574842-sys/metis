@@ -61,7 +61,7 @@ export async function apiResponse(path: string, options: RequestInit = {}): Prom
 }
 
 export function post<T>(path: string, body?: unknown) { return api<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) }) }
-export const platformName = (value: string) => value === 'douyin' ? '抖音' : '小红书'
+export { platformLabel as platformName } from './platformLabels'
 export const stateName: Record<string, string> = { pending_capture: '待采集', capturing: '采集中', pending_analysis: '待解析', analyzing: '解析中', completed: '已完成', failed_retryable: '失败待重试', queued: '排队中', running: '运行中', waiting: '等待重试', exhausted: '重试耗尽', blocked: '等待配置 / 访问受限', canceled: '已取消', partial: '部分覆盖' }
 export const sourceName = (value: string) => value === 'ai_reflection' ? 'AI 深入学习' : value === 'mock' ? 'Mock 演示' : value === 'manual' ? '人工导入' : '真实平台'
 export function dateTime(value: string | null) { return value ? new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(value) ? value : value + 'Z')) : '—' }
