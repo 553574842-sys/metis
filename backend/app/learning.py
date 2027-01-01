@@ -30,8 +30,11 @@ def read_record(path):
 
 
 def original_url(item):
+    stored = str(item.get('original_url') or item.get('source_url') or '')
+    if stored:
+        return stored
     identity = str(item.get('platform_work_id', ''))
-    if re.fullmatch(r'\d{10,25}', identity):
+    if item.get('platform', 'douyin') == 'douyin' and re.fullmatch(r'\d{10,25}', identity):
         return 'https://www.douyin.com/' + ('note/' if item.get('content_type') == 'image' else 'video/') + identity
     return ''
 
@@ -104,7 +107,7 @@ def status(db, run_id='', creator_id='', q='', offset=0, limit=12):
         waiting = next((j for j in work_jobs if j.state == 'waiting'), None)
         blocked = next((j for j in work_jobs if j.state in {'blocked', 'exhausted'} and
                         (work.id not in completed or j.job_type in {'brain_sync', 'reflect'} and j.payload.get('analysis_id') == work.current_analysis_id)), None)
-        source_url = original_url({'platform_work_id': work.platform_work_id, 'content_type': work.content_type}) if work.platform == 'douyin' else work.original_url
+        source_url = work.original_url or original_url({'platform': work.platform, 'platform_work_id': work.platform_work_id, 'content_type': work.content_type, 'original_url': work.original_url})
         sync = brain_jobs.get(work.id)
         value = {'id': work.id, 'platform_work_id': work.platform_work_id, 'creator_id': creator_key, 'creator': creator.display_name,
                  'title': work.title, 'content_type': work.content_type, 'source_url': source_url,
@@ -168,7 +171,7 @@ def status(db, run_id='', creator_id='', q='', offset=0, limit=12):
                          and (not q or q.casefold() in (k.title + '\n' + k.content_zh).casefold())]
     items = [{'knowledge_item_id': k.id, 'work_id': w.id, 'creator_id': c.platform_creator_id or c.id,
               'creator': c.display_name, 'platform': w.platform, 'title': k.title, 'summary': k.content_zh,
-              'source_url': original_url({'platform_work_id': w.platform_work_id, 'content_type': w.content_type}) if w.platform == 'douyin' else w.original_url,
+              'source_url': w.original_url or original_url({'platform': w.platform, 'platform_work_id': w.platform_work_id, 'content_type': w.content_type}),
               'evidence_excerpt': k.content_original, 'relevance': 1, 'source_mode': w.source_mode,
               'analysis_mode': a.provider, 'claim_kind': k.claim_kind, 'item_type': k.item_type,
               'learned_at': utc(k.created_at).isoformat(), 'work_title': w.title}

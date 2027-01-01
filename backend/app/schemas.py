@@ -138,7 +138,7 @@ def skill_prompt(source):
 class CreatorInput(StrictModel):
     profile_url: str = Field(max_length=2000)
     display_name: str = Field(default='', max_length=200)
-    platform: Literal['douyin', 'xiaohongshu'] | None = None
+    platform: str | None = Field(default=None, max_length=32)
 
 
 class Question(StrictModel):

@@ -269,43 +269,44 @@ def test_ai(payload: dict) -> dict:
 
 
 def platform_view() -> dict:
-    return {
-        'requests_enabled': settings.platform_requests_enabled,
-        'douyin': {
-            'enabled': settings.adapter_douyin_mode != 'mock',
-            'mode': settings.adapter_douyin_mode,
-            'channel': settings.douyin_browser_channel,
-            'node_path': settings.douyin_node_path,
-        },
-        'xiaohongshu': {
-            'enabled': settings.adapter_xhs_mode != 'mock',
-            'mode': settings.adapter_xhs_mode,
-            'channel': settings.xhs_browser_channel,
-            'node_path': settings.xhs_node_path,
-        },
-    }
+    from .platform_registry import implemented_platforms
+    view = {'requests_enabled': settings.platform_requests_enabled}
+    for spec in implemented_platforms():
+        if spec.auth_kind != 'browser_session' or not spec.mode_attr:
+            continue
+        mode = getattr(settings, spec.mode_attr)
+        view[spec.id] = {
+            'enabled': mode != 'mock',
+            'mode': mode,
+            'channel': getattr(settings, spec.channel_attr),
+            'node_path': getattr(settings, spec.node_attr),
+            'auth_kind': spec.auth_kind,
+            'label': spec.label,
+        }
+    return view
 
 
 def update_platform(payload: dict) -> dict:
+    from .platform_registry import implemented_platforms, require_platform
     platform = str(payload.get('platform', '')).strip()
-    if platform not in {'douyin', 'xiaohongshu'}:
+    spec = require_platform(platform)
+    if not spec.implemented or spec.auth_kind != 'browser_session' or not spec.mode_attr:
         raise ProcessingError('PLATFORM_CONFIG_INVALID', '不支持的平台。', False)
     channel = str(payload.get('channel', '') or '').strip()
     node_path = str(payload.get('node_path', '') or '').strip()
-    prefix = 'douyin' if platform == 'douyin' else 'xhs'
     if channel:
         if channel not in CHANNELS:
             raise ProcessingError('PLATFORM_CONFIG_INVALID', '浏览器只能选择 Edge、Chrome 或 Chromium。', False)
-        setattr(settings, f'{prefix}_browser_channel', channel)
+        setattr(settings, spec.channel_attr, channel)
     if node_path:
-        setattr(settings, f'{prefix}_node_path', node_path[:500])
+        setattr(settings, spec.node_attr, node_path[:500])
     if 'enabled' in payload:
         mode = 'browser' if payload.get('enabled') else 'mock'
-        setattr(settings, f'adapter_{prefix}_mode', mode)
-    if settings.adapter_douyin_mode == 'browser' or settings.adapter_xhs_mode == 'browser':
+        setattr(settings, spec.mode_attr, mode)
+    browser_on = any(getattr(settings, item.mode_attr) == 'browser' for item in implemented_platforms() if item.mode_attr)
+    if browser_on:
         settings.platform_requests_enabled = True
-    elif 'enabled' in payload and not payload.get('enabled'):
-        if settings.adapter_douyin_mode != 'browser' and settings.adapter_xhs_mode != 'browser':
-            settings.platform_requests_enabled = False
+    elif 'enabled' in payload and not payload.get('enabled') and not browser_on:
+        settings.platform_requests_enabled = False
     _save()
     return platform_view()

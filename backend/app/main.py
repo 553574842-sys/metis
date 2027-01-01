@@ -280,7 +280,8 @@ def add_creator(db, payload):
     existing = db.scalar(select(Creator).where(Creator.normalized_profile_url == parsed['normalized_profile_url']))
     if existing:
         return existing, False
-    mode = settings.adapter_douyin_mode if parsed['platform'] == 'douyin' else settings.adapter_xhs_mode
+    from .platform_registry import adapter_mode
+    mode = adapter_mode(parsed['platform'])
     if mode == 'mock' and urlsplit(parsed['normalized_profile_url']).hostname != 'example.invalid':
         mode = 'real'
     if mode == 'browser':
@@ -398,9 +399,10 @@ def creator_resume(identity: str, request: Request, db=Depends(get_db)):
 
 
 def release_unconfigured_jobs(db, creator):
-    browser_ready = settings.platform_requests_enabled and (
-        (creator.platform == 'douyin' and settings.adapter_douyin_mode == 'browser')
-        or (creator.platform == 'xiaohongshu' and settings.adapter_xhs_mode == 'browser'))
+    from .platform_registry import adapter_mode, get_platform
+    spec = get_platform(creator.platform)
+    browser_ready = bool(spec and spec.implemented and spec.auth_kind == 'browser_session'
+                         and settings.platform_requests_enabled and adapter_mode(creator.platform) == 'browser')
     if browser_ready:
         for job in db.scalars(select(Job).where(Job.creator_id == creator.id, Job.state == 'blocked',
                                                Job.last_error_code == 'ACCESS_NOT_CONFIGURED')):
@@ -643,8 +645,10 @@ def night_batch_stop(identity: str, request: Request, db=Depends(get_db)):
 async def work_import(request: Request, platform: str=Form(...), title: str=Form(...), body_text: str=Form(''),
                       original_url: str=Form(''), rights_statement: str=Form(...), creator_id: str=Form(''),
                       platform_work_id: str=Form(''), files: list[UploadFile]=File(default=[]), db=Depends(get_db)):
-    if platform not in {'douyin','xiaohongshu'} or not title.strip() or len(title)>1000 or len(body_text)>200000 or len(files)>32 or len(rights_statement.strip())<5:
-        raise HTTPException(422, '请提供平台、标题及至少 5 字的素材权利声明；一次最多 32 张图片或 1 个视频。')
+    from .platform_registry import get_platform
+    spec = get_platform(platform)
+    if spec is None or not spec.manual_import or not title.strip() or len(title)>1000 or len(body_text)>200000 or len(files)>32 or len(rights_statement.strip())<5:
+        raise HTTPException(422, '请提供已登记平台、标题及至少 5 字的素材权利声明；一次最多 32 张图片、1 个视频或 1 个音频。')
     try:
         safe_url(original_url, True)
     except ValueError as error:
@@ -658,7 +662,7 @@ async def work_import(request: Request, platform: str=Form(...), title: str=Form
         raise HTTPException(422, '素材平台与账号不匹配')
     if not creator:
         creator = Creator(platform=platform, profile_url='', normalized_profile_url='manual:'+platform,
-                          display_name='人工导入 · '+('抖音' if platform=='douyin' else '小红书'), source_mode='manual',
+                          display_name='人工导入 · '+spec.label, source_mode='manual',
                           tracking_state='stopped', access_state='manual', history_scan_state='manual', next_check_at=None)
         db.add(creator)
         db.flush()
@@ -676,11 +680,12 @@ async def work_import(request: Request, platform: str=Form(...), title: str=Form
         for order, upload in enumerate(files):
             suffix = Path(upload.filename or '').suffix.lower()
             video = suffix in {'.mp4','.mov','.webm','.mkv'}
-            if suffix not in {'.png','.jpg','.jpeg','.webp','.mp4','.mov','.webm','.mkv'} or (video and len(files)>1):
-                raise HTTPException(422, '接受 PNG/JPG/WebP 图片，或单个 MP4/MOV/WebM/MKV 视频，图片与视频请分别导入。')
-            folder = settings.data_dir / ('temporary_video' if video else 'images') / work.id
+            audio = suffix in {'.mp3','.m4a','.wav','.ogg','.flac'}
+            if suffix not in {'.png','.jpg','.jpeg','.webp','.mp4','.mov','.webm','.mkv','.mp3','.m4a','.wav','.ogg','.flac'} or ((video or audio) and len(files)>1):
+                raise HTTPException(422, '接受 PNG/JPG/WebP 图片，或单个 MP4/MOV/WebM/MKV 视频，或单个 MP3/M4A/WAV/OGG/FLAC 音频；不同类型请分别导入。')
+            folder = settings.data_dir / ('temporary_video' if video else 'temporary_audio' if audio else 'images') / work.id
             folder.mkdir(parents=True, exist_ok=True)
-            path = folder / ('original'+suffix if video else str(order)+suffix)
+            path = folder / ('original'+suffix if video or audio else str(order)+suffix)
             written.append(path)
             with path.open('wb') as output:
                 while chunk := await upload.read(1024*1024):
@@ -688,9 +693,9 @@ async def work_import(request: Request, platform: str=Form(...), title: str=Form
                     if total_bytes > settings.max_upload_mb*1024*1024:
                         raise HTTPException(413, '上传文件总量超过配置上限')
                     output.write(chunk)
-            if video:
+            if video or audio:
                 work.temporary_video = path.relative_to(settings.data_dir).as_posix()
-                work.content_type = 'video'
+                work.content_type = 'video' if video else 'audio'
             else:
                 with Image.open(path) as picture:
                     if picture.format not in {'PNG','JPEG','WEBP'}:
@@ -1064,6 +1069,12 @@ def adapters():
     return {'items':capabilities()}
 
 
+@api.get('/platforms/registry', dependencies=[Depends(admin)])
+def platforms_registry():
+    from .platform_registry import catalog
+    return catalog()
+
+
 @api.get('/settings/ai', dependencies=[Depends(admin)])
 def settings_ai():
     return settings_store.ai_view()
@@ -1097,7 +1108,8 @@ def settings_platforms_update(payload: dict, request: Request, db=Depends(get_db
 
 @api.get('/platforms/status', dependencies=[Depends(admin)])
 def platforms_status():
-    return {'items': [platform_auth.status('douyin'), platform_auth.status('xiaohongshu')]}
+    from .platform_registry import implemented_platforms
+    return {'items': [platform_auth.status(spec.id) for spec in implemented_platforms() if spec.auth_kind == 'browser_session']}
 
 
 @api.post('/platforms/{platform}/login', dependencies=[Depends(admin)])

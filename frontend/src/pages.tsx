@@ -15,6 +15,7 @@ import { CreatorLibrary } from './CreatorLibrary'
 import { pageNumber, usePageQuery } from './navigation'
 import { Badge, Status, Source, SourceLink, PageTitle, ErrorBox, Empty, Skeleton, Modal, EvidenceCard } from './components'
 import { Avatar, Cover, PlatformIcon, StatusDot, stateTone, shortTitle } from './visual'
+import { usePlatforms } from './platforms'
 import { SectionTabs } from './SectionTabs'
 import { PlatformAuthGuide } from './PlatformAuth'
 import { LearningProgressPanel } from './LearningQueue'
@@ -191,6 +192,7 @@ export function WorksPage() {
   const query = new URLSearchParams({ q, creator_id: creator, platform, state, date_from: from, date_to: to, offset: String(offset) })
   const { data, error, reload } = useData<{ items: Work[]; total: number }>('/works?' + query, 5000)
   const creators = useData<{ items: Creator[] }>('/creators')
+  const platforms = usePlatforms()
   const [capture, setCapture] = useState(false)
   const selected = params.get('work')
   return <div className="visual-page works-page">
@@ -205,7 +207,7 @@ export function WorksPage() {
       <div className="search-input"><Search size={17} aria-hidden="true" /><input aria-label="搜索作品" placeholder="搜索作品…" value={q} onChange={e => updatePage({ q: e.target.value, offset: 0 }, true)} />{q && <button type="button" className="search-clear" aria-label="清除搜索" onClick={() => updatePage({ q: '', offset: 0 })}><X size={15} /></button>}</div>
       <select aria-label="筛选处理状态" value={state} onChange={e => updatePage({ state: e.target.value, offset: 0 })}><option value="">全部状态</option>{['pending_capture', 'capturing', 'pending_analysis', 'analyzing', 'completed', 'failed_retryable'].map(x => <option key={x} value={x}>{stateName[x]}</option>)}</select>
       <details className="filter-more"><summary><SlidersHorizontal size={15} />筛选条件<ChevronRight size={15} /></summary><div className="filter-more-body">
-        <select aria-label="筛选平台" value={platform} onChange={e => updatePage({ platform: e.target.value, offset: 0 })}><option value="">全部平台</option><option value="douyin">抖音</option><option value="xiaohongshu">小红书</option></select>
+        <select aria-label="筛选平台" value={platform} onChange={e => updatePage({ platform: e.target.value, offset: 0 })}><option value="">全部平台</option>{platforms.items.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
         <select aria-label="筛选账号" value={creator} onChange={e => updatePage({ creator: e.target.value, offset: 0 })}><option value="">全部账号</option>{creators.data?.items.map(x => <option key={x.id} value={x.id}>{x.display_name}</option>)}</select>
         <label className="date-filter">起始<input type="date" value={from} onChange={e => updatePage({ from: e.target.value, offset: 0 })} /></label>
         <label className="date-filter">截至<input type="date" value={to} onChange={e => updatePage({ to: e.target.value, offset: 0 })} /></label>
@@ -347,6 +349,7 @@ function WorkViewer({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 function ImportWork({ creators, onClose, onDone }: { creators: Creator[]; onClose: () => void; onDone: (id: string) => void }) {
+  const platforms = usePlatforms()
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [files, setFiles] = useState<File[]>([]), [platform, setPlatform] = useState('douyin')
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setError(''); setBusy(true)
@@ -358,7 +361,7 @@ function ImportWork({ creators, onClose, onDone }: { creators: Creator[]; onClos
     <div className="modal-body visual-modal-body">
       <form onSubmit={submit}>
         <div className="form-grid">
-          <label>来源平台<select name="platform" value={platform} onChange={e => setPlatform(e.target.value)}><option value="douyin">抖音</option><option value="xiaohongshu">小红书</option></select></label>
+          <label>来源平台<select name="platform" value={platform} onChange={e => setPlatform(e.target.value)}>{platforms.items.filter(item => item.manual_import).map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
           <label>归属账号<select name="creator_id"><option value="">独立人工导入账号</option>{creators.filter(x => x.platform === platform).map(x => <option key={x.id} value={x.id}>{x.display_name}</option>)}</select></label>
         </div>
         <label>作品标题<input name="title" required maxLength={1000} /></label>
@@ -367,7 +370,7 @@ function ImportWork({ creators, onClose, onDone }: { creators: Creator[]; onClos
           <label>可靠作品 ID（可选，用于去重）<input name="platform_work_id" /></label>
         </div>
         <label>原始正文<textarea name="body_text" rows={4} /></label>
-        <label>媒体文件<input name="uploads" type="file" accept=".png,.jpg,.jpeg,.webp,.mp4,.mov,.webm,.mkv" multiple onChange={e => setFiles(Array.from(e.target.files ?? []))} /></label>
+        <label>媒体文件<input name="uploads" type="file" accept=".png,.jpg,.jpeg,.webp,.mp4,.mov,.webm,.mkv,.mp3,.m4a,.wav,.ogg,.flac" multiple onChange={e => setFiles(Array.from(e.target.files ?? []))} /></label>
         {files.length > 0 && <div className="file-list">{files.map((x, i) => <span key={i}>{i + 1}. {x.name} · {bytes(x.size)}</span>)}</div>}
         <label>素材权利声明<input name="rights_statement" placeholder="说明你有权获取、使用及发送到配置的 AI 服务的依据" required minLength={5} /></label>
         <ErrorBox error={error} />
@@ -400,6 +403,7 @@ function KnowledgeContent({ tab }: { tab: string }) {
   const tag = params.get('tag') || '', sort = ['newest', 'oldest'].includes(params.get('sort') || '') ? params.get('sort')! : 'relevance'
   const offset = pageNumber(params.get('offset'))
   const tagCatalog = useData<{ items: import('./api').KnowledgeTag[] }>('/knowledge/tags')
+  const platforms = usePlatforms()
   const [input, setInput] = useState(query), [question, setQuestion] = useState(params.get('question') || '')
   const [answer, setAnswer] = useState<Answer | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('')
   const filters = { platforms: platform ? [platform] : [], creator_ids: creator ? [creator] : [], date_from: from || null, date_to: to || null, ...(tag ? { tags: [tag] } : {}) }
@@ -452,7 +456,7 @@ function KnowledgeContent({ tab }: { tab: string }) {
       </div>
       {tab === 'search' && knowledge.data?.mode === 'exact' && <button type="button" className="button small knowledge-related" onClick={() => updatePage({ match: 'related', offset: 0, item: null })}>查找相近内容</button>}
       <details className="filter-disclosure visual-filter-disclosure"><summary><SlidersHorizontal size={14} />筛选条件<ChevronRight size={15} /></summary><div className="filter-bar">
-        <select aria-label="知识平台筛选" value={platform} onChange={e => updatePage({ platform: e.target.value, offset: 0, item: null })}><option value="">全部平台</option><option value="douyin">抖音</option><option value="xiaohongshu">小红书</option></select>
+        <select aria-label="知识平台筛选" value={platform} onChange={e => updatePage({ platform: e.target.value, offset: 0, item: null })}><option value="">全部平台</option>{platforms.items.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
         {tab !== 'compare' && <select aria-label="知识账号筛选" value={creator} onChange={e => updatePage({ creator: e.target.value, offset: 0, item: null })}><option value="">全部创作者</option>{creators.data?.items.map(x => <option key={x.id} value={x.id}>{x.display_name}</option>)}</select>}
         <label className="date-filter">起始<input type="date" value={from} onChange={e => updatePage({ from: e.target.value, offset: 0, item: null })} /></label>
         <label className="date-filter">截至<input type="date" value={to} onChange={e => updatePage({ to: e.target.value, offset: 0, item: null })} /></label>

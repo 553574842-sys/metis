@@ -7,20 +7,28 @@ from pathlib import Path
 from .adapters import ProcessingError
 from .config import ROOT, settings
 
-SCRIPTS = {'douyin': 'douyin-login.cjs', 'xiaohongshu': 'xhs-login.cjs'}
 _running: dict[str, subprocess.Popen] = {}
 
 
+def _spec(platform: str):
+    from .platform_registry import require_platform
+    spec = require_platform(platform, implemented=True)
+    if spec.auth_kind != 'browser_session' or not spec.login_script:
+        raise ProcessingError('PLATFORM_CONFIG_INVALID', '该平台不使用浏览器登录。', False)
+    return spec
+
+
 def _node(platform: str) -> str:
-    return settings.douyin_node_path if platform == 'douyin' else settings.xhs_node_path
+    spec = _spec(platform)
+    return getattr(settings, spec.node_attr)
 
 
 def _script(platform: str) -> Path:
-    return ROOT / 'scripts' / SCRIPTS[platform]
+    return ROOT / 'scripts' / _spec(platform).login_script
 
 
 def _session_file(platform: str) -> Path:
-    return settings.douyin_session_file if platform == 'douyin' else settings.xhs_session_file
+    return getattr(settings, _spec(platform).session_attr)
 
 
 def _alive(platform: str) -> bool:
@@ -56,8 +64,7 @@ def status(platform: str) -> dict:
 
 
 def start_login(platform: str, channel: str | None = None) -> dict:
-    if platform not in SCRIPTS:
-        raise ProcessingError('PLATFORM_CONFIG_INVALID', '不支持的平台。', False)
+    spec = _spec(platform)
     if _alive(platform):
         return {'started': False, 'message': '登录窗口已经打开，请在弹出的浏览器中完成登录。', **status(platform)}
     node = _resolve_node(_node(platform))
@@ -66,12 +73,11 @@ def start_login(platform: str, channel: str | None = None) -> dict:
     script = _script(platform)
     if not script.is_file():
         raise ProcessingError('PLATFORM_SCRIPT_MISSING', '缺少平台登录脚本。', False)
-    prefix = 'douyin' if platform == 'douyin' else 'xhs'
-    value = channel or getattr(settings, f'{prefix}_browser_channel')
+    value = channel or getattr(settings, spec.channel_attr)
     if value not in {'msedge', 'chrome', 'chromium'}:
         value = 'msedge'
     # Clicking "login" is an explicit intent to use the real browser adapter.
-    setattr(settings, f'adapter_{prefix}_mode', 'browser')
+    setattr(settings, spec.mode_attr, 'browser')
     settings.platform_requests_enabled = True
     from .settings_store import _save
     _save()

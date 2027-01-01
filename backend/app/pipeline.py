@@ -6,7 +6,7 @@ from .adapters import adapter_for, content_whitelist, ProcessingError
 from .config import settings
 from .db import now, utc
 from .models import Creator, Scan, Work, Asset, Analysis, Segment, Knowledge, Embedding, Job, WorkTextSource
-from .media import demo_media, prepare_video, clean_video
+from .media import demo_media, prepare_video, prepare_audio, clean_video
 from .providers import provider_for, tokens
 from .schemas import KnowledgeOutput
 from .knowledge import link_knowledge, daily_report
@@ -53,11 +53,12 @@ def assert_owner(db, job):
 
 
 def enqueue_link_capture(db, share_text, processing_mode='deep'):
-    import re
-    from .adapters import DouyinAdapter, XiaohongshuAdapter
-    is_xhs = re.search(r'https://(?:www\.xiaohongshu\.com|xiaohongshu\.com|xhslink\.com)/', share_text)
-    platform = 'xiaohongshu' if is_xhs else 'douyin'
-    adapter = XiaohongshuAdapter() if is_xhs else DouyinAdapter()
+    from .platform_registry import detect_link_platform, require_platform
+    detected = detect_link_platform(share_text)
+    # 没有可识别链接时保持原行为：交给抖音适配器校验分享文案。已登记但未接入的平台直接拒绝。
+    platform = detected or 'douyin'
+    spec = require_platform(platform, implemented=True)
+    adapter = adapter_for(platform, 'real')
     link = adapter.normalize_source_url(share_text)
     existing = db.scalar(select(Work).where(Work.platform == platform, Work.platform_work_id == link['platform_work_id']))
     if existing:
@@ -65,14 +66,14 @@ def enqueue_link_capture(db, share_text, processing_mode='deep'):
     creator = db.scalar(select(Creator).where(Creator.normalized_profile_url == 'capture:' + platform))
     if not creator:
         creator = Creator(platform=platform, profile_url='', normalized_profile_url='capture:' + platform,
-                          display_name='链接采集 · ' + ('小红书' if is_xhs else '抖音'), source_mode='real', tracking_state='stopped',
+                          display_name='链接采集 · ' + spec.label, source_mode='real', tracking_state='stopped',
                           access_state='single_capture', history_scan_state='not_applicable')
         db.add(creator)
         db.flush()
         creator.next_check_at = None
     work = Work(creator_id=creator.id, platform=platform, platform_work_id=link['platform_work_id'],
                 original_url=link['original_url'], canonical_url=link['canonical_url'], title='等待获取作品内容',
-                content_type='image' if is_xhs else 'video', source_mode='real', processing_state='pending_capture',
+                content_type='image' if platform == 'xiaohongshu' else 'video', source_mode='real', processing_state='pending_capture',
                 rights_statement='用户主动提交的公开作品链接；通过项目独立浏览器会话访问，受平台实际访问条件约束。')
     db.add(work)
     db.flush()
@@ -278,7 +279,10 @@ def analyze(db, job):
     db.commit()
     context = dict(work.media_context or {})
     if work.temporary_video and 'audio_files' not in context:
-        context = {**context, **(prepare_video(db, work, extract_audio=False) if context.get('official_text_source_id') else prepare_video(db, work))}
+        if work.content_type == 'audio':
+            context = {**context, **prepare_audio(db, work)}
+        else:
+            context = {**context, **(prepare_video(db, work, extract_audio=False) if context.get('official_text_source_id') else prepare_video(db, work))}
         work.media_context = dict(context)
         db.commit()
     assets = db.scalars(select(Asset).where(Asset.work_id == work.id, Asset.asset_type.in_(['image', 'keyframe'])).order_by(Asset.source_order)).all()

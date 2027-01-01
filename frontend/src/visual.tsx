@@ -19,6 +19,15 @@ const platformMeta: Record<string, { label: string; className: string; Icon: typ
   douyin: { label: '抖音', className: 'is-douyin', Icon: Music2 },
   xiaohongshu: { label: '小红书', className: 'is-xhs', Icon: Heart },
   shipinhao: { label: '视频号', className: 'is-shipinhao', Icon: Play },
+  youtube: { label: 'YouTube', className: 'is-other', Icon: Play },
+  bilibili: { label: 'B站', className: 'is-other', Icon: Play },
+  twitter: { label: 'X', className: 'is-other', Icon: FileText },
+  instagram: { label: 'Instagram', className: 'is-other', Icon: ImageIcon },
+  tiktok: { label: 'TikTok', className: 'is-other', Icon: Music2 },
+  wechat_mp: { label: '微信公众号', className: 'is-other', Icon: FileText },
+  xiaoyuzhou: { label: '小宇宙', className: 'is-other', Icon: Music2 },
+  apple_podcasts: { label: 'Apple Podcasts', className: 'is-other', Icon: Music2 },
+  reddit: { label: 'Reddit', className: 'is-other', Icon: FileText },
 }
 
 export function PlatformIcon({ platform, size = 18 }: { platform: string; size?: number }) {

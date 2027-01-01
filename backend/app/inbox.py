@@ -234,7 +234,7 @@ def work_record(db, submission, work, creator):
     if current and current.job_type == 'analyze':
         context = work.media_context or {}
         stage = '提取知识与建立索引' if 'ocr_segments' in context else '理解图片与视频画面' if 'transcript_segments' in context or work.content_type == 'image' else '转写视频音轨'
-    source = 'https://www.douyin.com/' + ('note/' if work.content_type == 'image' else 'video/') + str(work.platform_work_id)
+    source = work.original_url or ('https://www.douyin.com/' + ('note/' if work.content_type == 'image' else 'video/') + str(work.platform_work_id) if work.platform == 'douyin' else '')
     return {'id': work.id, 'submission_id': submission.id, 'title': work.title, 'creator': creator.display_name,
             'source_url': source, 'state': work.processing_state, 'stage': stage,
             'submitted_at': utc(submission.created_at).isoformat(), 'knowledge_count': count,

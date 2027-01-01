@@ -74,6 +74,34 @@ def demo_media(db, work):
             add_asset(db, work, path, 'image', order)
 
 
+def prepare_audio(db, work):
+    """Transcode temporary audio, split into ASR chunks, and skip keyframes."""
+    check_space()
+    path = under(settings.data_dir / 'temporary_audio' / work.id, settings.data_dir / work.temporary_video)
+    try:
+        result = subprocess.run(['ffprobe', '-v', 'error', '-show_format', '-show_streams', '-of', 'json', str(path)],
+                                check=True, capture_output=True, timeout=30)
+        metadata = json.loads(result.stdout)
+        duration = float(metadata['format']['duration'])
+    except (FileNotFoundError, subprocess.SubprocessError, ValueError, KeyError):
+        raise ProcessingError('MEDIA_PROBE_FAILED', '无法读取音频元信息。') from None
+    if duration > 4 * 3600:
+        raise ProcessingError('MEDIA_TOO_LONG', '单条音频超过 4 小时，需分段后手动导入。', False)
+    if not any(stream.get('codec_type') == 'audio' for stream in metadata.get('streams', [])):
+        raise ProcessingError('MEDIA_AUDIO_MISSING', '文件中没有可转写的音轨。', False)
+    work.duration_ms = round(duration * 1000)
+    audio_dir = settings.data_dir / 'temporary_audio' / work.id
+    audio_dir.mkdir(parents=True, exist_ok=True)
+    audio_segment_seconds = 480 if settings.ai_provider == 'minimax' and work.source_mode != 'mock' else 600
+    ffmpeg(['-i', str(path), '-vn', '-ac', '1', '-ar', '16000', '-f', 'segment', '-segment_time', str(audio_segment_seconds),
+            str(audio_dir / 'part-%03d.wav')])
+    audio_files = [str(x) for x in sorted(audio_dir.glob('part-*.wav'))]
+    if not audio_files:
+        raise ProcessingError('MEDIA_PROCESS_FAILED', '音频切片失败。')
+    return {'duration_ms': work.duration_ms, 'audio_files': audio_files, 'audio_segment_ms': audio_segment_seconds * 1000,
+            'images': [], 'background_audio_note': '保存音轨整体转写；不推测无法识别的背景歌词或音乐名称。'}
+
+
 def prepare_video(db, work, extract_audio=True):
     check_space()
     path = under(settings.data_dir / 'temporary_video' / work.id, settings.data_dir / work.temporary_video)
@@ -130,8 +158,10 @@ def clean_video(db, work):
     if not run or run.status != 'success' or not item:
         raise ValueError('解析结果或可检索索引尚未持久化')
     if work.temporary_video:
-        path = under(settings.data_dir / 'temporary_video' / work.id, settings.data_dir / work.temporary_video)
-        if path.name not in {'original.mp4', 'original.mov', 'original.webm', 'original.mkv'}:
+        folder = 'temporary_audio' if work.content_type == 'audio' else 'temporary_video'
+        path = under(settings.data_dir / folder / work.id, settings.data_dir / work.temporary_video)
+        allowed = {'original.audio', 'original.mp3', 'original.m4a', 'original.wav', 'original.ogg', 'original.flac'} if work.content_type == 'audio' else {'original.mp4', 'original.mov', 'original.webm', 'original.mkv'}
+        if path.name not in allowed:
             raise ValueError('禁止清理未核验的视频路径')
         path.unlink(missing_ok=True)
         audio_root = settings.data_dir / 'temporary_audio' / work.id

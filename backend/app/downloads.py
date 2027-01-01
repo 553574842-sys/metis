@@ -14,17 +14,15 @@ from .adapters import ProcessingError
 from .config import settings
 from .media import under, check_space, add_asset
 
-_MEDIA_DOMAINS = {'douyinvod.com', 'zjcdn.com', 'bytecdn.cn', 'bytecdn.com', 'douyinpic.com',
-                  'douyinstatic.com', 'byteimg.com', 'ibytedtos.com', 'snssdk.com', 'amemv.com', 'douyin.com',
-                  'xhscdn.com', 'xiaohongshu.com'}
-
-
-def public_media_url(url):
+def public_media_url(url, platform=None):
+    from .platform_registry import media_hosts
+    domains = media_hosts(platform)
     try:
         parts = urlsplit(url)
         host = parts.hostname or ''
         if (parts.scheme != 'https' or parts.username or parts.password or parts.port not in {None, 443}
-                or not any(host == domain or host.endswith('.' + domain) for domain in _MEDIA_DOMAINS)):
+                or not domains
+                or not any(host == domain or host.endswith('.' + domain) for domain in domains)):
             raise ValueError
         addresses = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
         if not addresses or not all(ipaddress.ip_address(address[4][0]).is_global for address in addresses):
@@ -36,7 +34,7 @@ def public_media_url(url):
     return url
 
 
-def download(url, destination, maximum_bytes=None, referer='https://www.douyin.com/'):
+def download(url, destination, maximum_bytes=None, referer='https://www.douyin.com/', platform=None):
     destination = Path(destination)
     under(settings.data_dir, destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -49,7 +47,10 @@ def download(url, destination, maximum_bytes=None, referer='https://www.douyin.c
         with httpx.Client(trust_env=False, follow_redirects=False, timeout=httpx.Timeout(30, connect=10),
                           headers={'Referer': referer, 'User-Agent': 'Mozilla/5.0'}) as client:
             for _ in range(6):
-                public_media_url(url)
+                try:
+                    public_media_url(url, platform)
+                except TypeError:
+                    public_media_url(url)
                 with client.stream('GET', url) as response:
                     if response.status_code in {301, 302, 303, 307, 308}:
                         location = response.headers.get('location')
@@ -97,10 +98,12 @@ def download(url, destination, maximum_bytes=None, referer='https://www.douyin.c
 
 def capture_media(db, work, descriptors):
     check_space()
-    if work.content_type not in {'video', 'image'} or not isinstance(descriptors, list) or not descriptors or len(descriptors) > 100:
+    if work.content_type not in {'video', 'image', 'audio'} or not isinstance(descriptors, list) or not descriptors or len(descriptors) > 100:
         raise ProcessingError('MEDIA_DESCRIPTION_INVALID', '媒体数量或描述无效。', False)
     if work.content_type == 'video' and (len(descriptors) != 1 or descriptors[0].get('asset_type') != 'video'):
         raise ProcessingError('MEDIA_DESCRIPTION_INVALID', '视频作品没有唯一的原视频素材。', False)
+    if work.content_type == 'audio' and (len(descriptors) != 1 or descriptors[0].get('asset_type') != 'audio'):
+        raise ProcessingError('MEDIA_DESCRIPTION_INVALID', '音频作品没有唯一的原音频素材。', False)
     if work.content_type == 'image' and any(item.get('asset_type') != 'image' for item in descriptors):
         raise ProcessingError('MEDIA_DESCRIPTION_INVALID', '图文作品包含了错误类型素材。', False)
     total_bytes = 0
@@ -110,15 +113,16 @@ def capture_media(db, work, descriptors):
         candidates = descriptor.get('urls')
         if not isinstance(candidates, list) or not candidates or not isinstance(candidates[0], str):
             raise ProcessingError('MEDIA_DESCRIPTION_INVALID', '作品没有可用媒体地址。', False)
-        root = settings.data_dir / ('temporary_video' if work.content_type == 'video' else 'images') / work.id
-        target = root / ('original.mp4' if work.content_type == 'video' else f'{order}.img')
+        temporary = work.content_type in {'video', 'audio'}
+        root = settings.data_dir / ('temporary_audio' if work.content_type == 'audio' else 'temporary_video' if work.content_type == 'video' else 'images') / work.id
+        target = root / ('original.audio' if work.content_type == 'audio' else 'original.mp4' if work.content_type == 'video' else f'{order}.img')
         if not target.exists():
-            referer = 'https://www.xiaohongshu.com/' if work.platform == 'xiaohongshu' else 'https://www.douyin.com/'
-            download(candidates[0], target, maximum_bytes=maximum-total_bytes, referer=referer)
+            from .platform_registry import referer_for
+            download(candidates[0], target, maximum_bytes=maximum-total_bytes, referer=referer_for(work.platform), platform=work.platform)
         total_bytes += target.stat().st_size
         if total_bytes > maximum:
             raise ProcessingError('MEDIA_TOO_LARGE', '整条作品的媒体总量超过配置上限。', False)
-        if work.content_type == 'video':
+        if temporary:
             work.temporary_video = target.relative_to(settings.data_dir).as_posix()
         else:
             try:

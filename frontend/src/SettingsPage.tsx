@@ -5,6 +5,7 @@ import { dateTime, post } from './api'
 import { useData } from './hooks'
 import { Badge, ErrorBox, PageTitle, Skeleton } from './components'
 import { PlatformIcon } from './visual'
+import { usePlatforms } from './platforms'
 import { SectionTabs } from './SectionTabs'
 import { DouyinAuthDialog, douyinCliStatusLabel } from './PlatformAuth'
 import type { DouyinCliState } from './PlatformAuth'
@@ -33,11 +34,12 @@ type AiSettings = {
   configured: boolean
 }
 
+type PlatformConfig = { enabled: boolean; mode: string; channel: string; node_path: string; auth_kind?: string; label?: string }
 type PlatformSettings = {
   requests_enabled: boolean
-  douyin: { enabled: boolean; mode: string; channel: string; node_path: string }
-  xiaohongshu: { enabled: boolean; mode: string; channel: string; node_path: string }
-}
+  douyin: PlatformConfig
+  xiaohongshu: PlatformConfig
+} & Record<string, PlatformConfig | boolean>
 
 type PlatformStatus = {
   platform: string
@@ -129,7 +131,6 @@ function payloadFrom(form: FormState) {
   }
 }
 
-const platformLabels: Record<string, string> = { douyin: '抖音', xiaohongshu: '小红书' }
 
 export function SettingsPage() {
   const [tab, setTab] = useState<'ai' | 'platforms' | 'account'>('ai')
@@ -256,7 +257,9 @@ function PlatformSettingsPanel() {
   const douyinCli = useData<DouyinCliState>('/douyin-cli/status', 5000)
   const [busy, setBusy] = useState(''), [message, setMessage] = useState(''), [fail, setFail] = useState(''), [authOpen, setAuthOpen] = useState(false)
   const cliStatus = douyinCliStatusLabel(douyinCli.data)
-  const platforms = ['douyin', 'xiaohongshu'] as const
+  const catalog = usePlatforms()
+  const platforms = catalog.items.filter(item => item.auth_kind === 'browser_session').map(item => item.id)
+  const platformLabels = Object.fromEntries(catalog.items.map(item => [item.id, item.label]))
   async function update(platform: string, values: Record<string, unknown>) {
     setBusy(platform); setFail('')
     try { await post('/settings/platforms', { platform, ...values }); settings.reload() }
@@ -276,7 +279,7 @@ function PlatformSettingsPanel() {
     {message && <div className="success-message" role="status"><Check size={16} />{message}</div>}
     {!settings.data ? <Skeleton /> : <div className="platform-grid">
       {platforms.map(platform => {
-        const config = settings.data![platform]
+        const config = settings.data![platform] as PlatformConfig
         const state = status.data?.items.find(item => item.platform === platform)
         const logged = Boolean(state?.session_exists)
         return <section className="panel platform-card" key={platform} aria-label={`${platformLabels[platform]}登录`}>
