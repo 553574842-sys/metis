@@ -11,6 +11,9 @@ def test_registry_lists_implemented_and_planned_platforms():
     assert items['douyin']['implemented'] is True and items['xiaohongshu']['label'] == '小红书'
     assert items['youtube']['implemented'] is True
     assert items['reddit']['implemented'] is True and items['reddit']['auth_kind'] == 'browser_session'
+    assert items['twitter']['implemented'] is True and items['twitter']['external_tools'][0]['name'] == 'twscrape'
+    assert items['twitter']['external_tools'][0]['license'] == 'MIT'
+    assert items['wechat_mp']['implemented'] is True and items['wechat_mp']['auth_kind'] == 'browser_session'
     assert items['youtube']['external_tools'][0]['name'] == 'yt-dlp'
     assert items['youtube']['external_tools'][0]['license'] == 'Unlicense'
     assert items['youtube']['external_tools'][0]['version'] == '2026.12.12'

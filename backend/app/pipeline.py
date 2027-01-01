@@ -229,7 +229,7 @@ def capture(db, job):
         skip_media = work.content_type == 'text' or (work.platform == 'youtube' and mode == 'text' and work.media_context.get('official_text_source_id'))
         if not skip_media:
             download_media = getattr(adapter, 'download_authorized_media', None)
-            if download_media:
+            if download_media and work.content_type in {'video', 'audio'}:
                 download_media(work, mode)
             else:
                 from .downloads import capture_media

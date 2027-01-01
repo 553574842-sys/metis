@@ -26,9 +26,11 @@ AI_FIELDS = (
 )
 PLATFORM_FIELDS = (
     'adapter_douyin_mode', 'adapter_xhs_mode', 'adapter_apple_podcasts_mode', 'adapter_xiaoyuzhou_mode',
-    'adapter_youtube_mode', 'adapter_reddit_mode', 'platform_requests_enabled',
-    'youtube_cookie_file', 'reddit_client_id', 'reddit_client_secret',
+    'adapter_youtube_mode', 'adapter_reddit_mode', 'adapter_twitter_mode', 'adapter_wechat_mode',
+    'platform_requests_enabled',
+    'youtube_cookie_file', 'twitter_cookie_file', 'reddit_client_id', 'reddit_client_secret',
     'reddit_browser_channel', 'reddit_node_path',
+    'wechat_browser_channel', 'wechat_node_path',
     'douyin_browser_channel', 'xhs_browser_channel', 'douyin_node_path', 'xhs_node_path',
 )
 FIELDS = AI_FIELDS + PLATFORM_FIELDS
@@ -291,6 +293,9 @@ def platform_view() -> dict:
         if spec.id == 'reddit':
             view[spec.id]['client_id_set'] = bool(settings.reddit_client_id)
             view[spec.id]['client_secret_set'] = bool(settings.reddit_client_secret)
+        if spec.id == 'twitter':
+            from .twitter import cookie_status
+            view[spec.id].update(cookie_status())
     return view
 
 
@@ -319,6 +324,9 @@ def update_platform(payload: dict) -> dict:
             settings.reddit_client_id = str(payload.get('client_id') or '').strip()[:200]
         if 'client_secret' in payload:
             settings.reddit_client_secret = str(payload.get('client_secret') or '').strip()[:200]
+    if spec.id == 'twitter' and ('auth_token' in payload or 'ct0' in payload):
+        from .twitter import save_cookies
+        save_cookies(str(payload.get('auth_token') or ''), str(payload.get('ct0') or ''))
     if 'enabled' in payload:
         mode = ('browser' if spec.auth_kind == 'browser_session' else 'feed') if payload.get('enabled') else 'mock'
         setattr(settings, spec.mode_attr, mode)

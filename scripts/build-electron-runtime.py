@@ -42,7 +42,7 @@ def main():
         source = ROOT / 'frontend' / 'node_modules' / module
         if source.is_dir():
             copy(source, TARGET / 'frontend' / 'node_modules' / module)
-    for script in ('xhs-login.cjs', 'douyin-login.cjs', 'xhs-browser.cjs', 'douyin-browser.cjs', 'douyin-collections.cjs', 'reddit-login.cjs', 'reddit-browser.cjs'):
+    for script in ('xhs-login.cjs', 'douyin-login.cjs', 'xhs-browser.cjs', 'douyin-browser.cjs', 'douyin-collections.cjs', 'reddit-login.cjs', 'reddit-browser.cjs', 'wechat-browser.cjs'):
         copy(ROOT / 'scripts' / script, TARGET / 'scripts' / script)
     copy(ROOT / 'fixtures' / 'mock_creators.json', TARGET / 'fixtures' / 'mock_creators.json')
     copy(ROOT / '.env.example', TARGET / '.env.example')

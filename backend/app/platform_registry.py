@@ -18,6 +18,7 @@ YT_DLP = ExternalTool('yt-dlp', '2026.12.12', 'Unlicense', 'library', True, 'htt
 TRANSCRIPT_API = ExternalTool('youtube-transcript-api', '1.2.6', 'MIT', 'library', True, 'https://github.com/jdepoix/youtube-transcript-api')
 PRAW = ExternalTool('praw', '8.0.3', 'BSD-2-Clause', 'library', True, 'https://github.com/praw-dev/praw')
 FEEDPARSER = ExternalTool('feedparser', '6.0.11', 'BSD-2-Clause', 'library', True, 'https://github.com/kurtmckee/feedparser')
+TWSCRAPE = ExternalTool('twscrape', '0.22.0', 'MIT', 'library', True, 'https://github.com/vladkens/twscrape')
 
 
 @dataclass(frozen=True)
@@ -91,11 +92,25 @@ def _builtin():
     ))
     planned = (
         ('bilibili', 'B站', 'browser_session', 'builtin_browser', 'bilibili', ('bilibili.com', 'www.bilibili.com', 'b23.tv', 'm.bilibili.com'), (YT_DLP,)),
-        ('twitter', 'X', 'none', 'oss_wrapper', 'twitter', ('x.com', 'www.x.com', 'twitter.com', 'www.twitter.com', 'mobile.twitter.com'), (YT_DLP,)),
         ('instagram', 'Instagram', 'browser_session', 'builtin_browser', 'instagram', ('instagram.com', 'www.instagram.com'), (YT_DLP,)),
         ('tiktok', 'TikTok', 'browser_session', 'builtin_browser', 'tiktok', ('tiktok.com', 'www.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'), (YT_DLP,)),
-        ('wechat_mp', '微信公众号', 'browser_session', 'builtin_browser', 'wechat', ('mp.weixin.qq.com',), ()),
     )
+    register(PlatformSpec(
+        'twitter', 'X', 'none', 'oss_wrapper', True, True, 'twitter',
+        hosts=('x.com', 'www.x.com', 'twitter.com', 'www.twitter.com', 'mobile.twitter.com'),
+        link_hosts=('x.com', 'www.x.com', 'twitter.com', 'www.twitter.com', 'mobile.twitter.com'),
+        media_hosts=('twimg.com', 'twitter.com', 'x.com'), referer='https://x.com/',
+        mode_attr='adapter_twitter_mode', external_tools=(TWSCRAPE, YT_DLP),
+        notes='twscrape 使用你自己的登录 Cookie。帖子文字和图片直接保存，视频由 yt-dlp 下载。遇到限流、锁定或只读账号时停止。不使用付费 API。',
+    ))
+    register(PlatformSpec(
+        'wechat_mp', '微信公众号', 'browser_session', 'builtin_browser', True, True, 'wechat',
+        hosts=('mp.weixin.qq.com',),
+        link_hosts=('mp.weixin.qq.com',),
+        media_hosts=('qpic.cn', 'qlogo.cn'), referer='https://mp.weixin.qq.com/',
+        mode_attr='adapter_wechat_mode', channel_attr='wechat_browser_channel', node_attr='wechat_node_path',
+        notes='本机浏览器打开单篇公开文章。遇到验证页立即停止。不列出公众号历史文章。',
+    ))
     register(PlatformSpec(
         'youtube', 'YouTube', 'none', 'oss_wrapper', True, True, 'youtube',
         hosts=('youtube.com', 'www.youtube.com', 'youtu.be', 'm.youtube.com'),
@@ -260,6 +275,15 @@ def parse_profile(url: str, platform=None):
         elif user:
             identity = 'user/' + user.group(1)
             normalized = urlunsplit(('https', 'www.reddit.com', '/user/' + user.group(1), '', ''))
+    elif host in {'x.com', 'www.x.com', 'twitter.com', 'www.twitter.com', 'mobile.twitter.com'}:
+        detected = 'twitter'
+        match = re.fullmatch(r'/([A-Za-z0-9_]{1,15})/?', parts.path)
+        reserved = {'home', 'explore', 'i', 'search', 'settings', 'intent', 'share', 'compose', 'notifications', 'messages'}
+        if match and match.group(1).lower() not in reserved:
+            identity = match.group(1)
+            normalized = urlunsplit(('https', 'x.com', '/' + identity, '', ''))
+    elif host == 'mp.weixin.qq.com':
+        raise ValueError('微信公众号不支持按账号添加。请粘贴单篇公开文章链接。')
     elif host == 'example.invalid':
         match = re.fullmatch(r'/mock/(douyin|xiaohongshu)/user/([\w-]+)/?', parts.path)
         if match:
@@ -270,7 +294,7 @@ def parse_profile(url: str, platform=None):
         planned = next((spec for spec in all_platforms() if not spec.implemented and host in spec.hosts), None)
         if planned:
             raise ValueError(f'{planned.label}采集尚未接入。')
-        raise ValueError('请使用已接入平台的主页链接：抖音、小红书、Apple Podcasts 节目页或小宇宙节目页。')
+        raise ValueError('请使用已接入平台的主页链接：抖音、小红书、Apple Podcasts、小宇宙、YouTube、Reddit 或 X。')
     if not identity or (platform and platform != detected):
         raise ValueError('无法识别创作者主页或平台不匹配')
     return {'platform': detected, 'platform_creator_id': identity, 'normalized_profile_url': normalized}

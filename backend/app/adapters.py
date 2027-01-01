@@ -180,6 +180,12 @@ def adapter_for(platform, source_mode=None):
     if spec.id == 'reddit':
         from .reddit import RedditAdapter
         return RedditAdapter()
+    if spec.id == 'twitter':
+        from .twitter import TwitterAdapter
+        return TwitterAdapter()
+    if spec.id == 'wechat_mp':
+        from .wechat import WechatAdapter
+        return WechatAdapter()
     raise ProcessingError('PLATFORM_NOT_IMPLEMENTED', f'{spec.label}采集尚未接入。', False)
 
 
@@ -204,4 +210,12 @@ def capabilities():
             row.update(real_status='limited', message='使用公开 Lookup、RSS 或节目页读取单集。无需登录。覆盖范围以订阅源实际返回为准。')
             row['capabilities'].update(list_works='public_feed', work_detail='public_feed',
                                        temporary_video='public_feed', original_link='identity_checked')
+        if row['platform'] == 'twitter' and row['mode'] != 'mock':
+            row.update(real_status='limited', message='使用 twscrape 和你自己的 Cookie 读取时间线。限流、锁定或只读时停止。视频由 yt-dlp 下载。')
+            row['capabilities'].update(list_works='user_cookies', work_detail='user_cookies',
+                                       download_image='public_cdn', temporary_video='yt_dlp', original_link='identity_checked')
+        if row['platform'] == 'wechat_mp' and row['mode'] != 'mock':
+            row.update(real_status='limited', message='本机浏览器打开单篇公开文章。验证页会停止。不支持公众号历史列表。')
+            row['capabilities'].update(list_works='unsupported', work_detail='browser_session',
+                                       download_image='browser_session', original_link='identity_checked')
     return rows
