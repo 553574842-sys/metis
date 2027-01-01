@@ -55,6 +55,23 @@ class Settings(BaseSettings):
     wechat_browser_channel: str = 'msedge'
     wechat_node_path: str = 'node'
     wechat_browser_timeout: int = Field(default=60, ge=5, le=120)
+    adapter_bilibili_mode: str = 'mock'
+    adapter_tiktok_mode: str = 'mock'
+    adapter_instagram_mode: str = 'mock'
+    browser_request_interval: float = Field(default=2, ge=0, le=30)
+    instagram_instaloader: bool = False
+    bilibili_browser_channel: str = 'msedge'
+    bilibili_node_path: str = 'node'
+    bilibili_session_file: Path = ROOT / 'runtime' / 'bilibili-session.json'
+    bilibili_browser_timeout: int = Field(default=60, ge=5, le=120)
+    tiktok_browser_channel: str = 'msedge'
+    tiktok_node_path: str = 'node'
+    tiktok_session_file: Path = ROOT / 'runtime' / 'tiktok-session.json'
+    tiktok_browser_timeout: int = Field(default=60, ge=5, le=120)
+    instagram_browser_channel: str = 'msedge'
+    instagram_node_path: str = 'node'
+    instagram_session_file: Path = ROOT / 'runtime' / 'instagram-session.json'
+    instagram_browser_timeout: int = Field(default=60, ge=5, le=120)
     reddit_client_id: str = ''
     reddit_client_secret: str = ''
     reddit_browser_channel: str = 'msedge'
