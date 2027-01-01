@@ -174,6 +174,12 @@ def adapter_for(platform, source_mode=None):
     if spec.id == 'xiaoyuzhou':
         from .podcasts import XiaoyuzhouAdapter
         return XiaoyuzhouAdapter()
+    if spec.id == 'youtube':
+        from .youtube import YoutubeAdapter
+        return YoutubeAdapter()
+    if spec.id == 'reddit':
+        from .reddit import RedditAdapter
+        return RedditAdapter()
     raise ProcessingError('PLATFORM_NOT_IMPLEMENTED', f'{spec.label}采集尚未接入。', False)
 
 

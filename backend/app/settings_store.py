@@ -25,7 +25,10 @@ AI_FIELDS = (
     'ai_embedding_provider', 'ai_embedding_dimension', 'cloud_calls_enabled',
 )
 PLATFORM_FIELDS = (
-    'adapter_douyin_mode', 'adapter_xhs_mode', 'adapter_apple_podcasts_mode', 'adapter_xiaoyuzhou_mode', 'platform_requests_enabled',
+    'adapter_douyin_mode', 'adapter_xhs_mode', 'adapter_apple_podcasts_mode', 'adapter_xiaoyuzhou_mode',
+    'adapter_youtube_mode', 'adapter_reddit_mode', 'platform_requests_enabled',
+    'youtube_cookie_file', 'reddit_client_id', 'reddit_client_secret',
+    'reddit_browser_channel', 'reddit_node_path',
     'douyin_browser_channel', 'xhs_browser_channel', 'douyin_node_path', 'xhs_node_path',
 )
 FIELDS = AI_FIELDS + PLATFORM_FIELDS
@@ -283,6 +286,11 @@ def platform_view() -> dict:
             'auth_kind': spec.auth_kind,
             'label': spec.label,
         }
+        if spec.id == 'youtube':
+            view[spec.id]['cookie_file_set'] = bool(settings.youtube_cookie_file)
+        if spec.id == 'reddit':
+            view[spec.id]['client_id_set'] = bool(settings.reddit_client_id)
+            view[spec.id]['client_secret_set'] = bool(settings.reddit_client_secret)
     return view
 
 
@@ -297,9 +305,20 @@ def update_platform(payload: dict) -> dict:
     if channel:
         if channel not in CHANNELS:
             raise ProcessingError('PLATFORM_CONFIG_INVALID', '浏览器只能选择 Edge、Chrome 或 Chromium。', False)
+        if not spec.channel_attr:
+            raise ProcessingError('PLATFORM_CONFIG_INVALID', '该平台不使用浏览器通道。', False)
         setattr(settings, spec.channel_attr, channel)
     if node_path:
+        if not spec.node_attr:
+            raise ProcessingError('PLATFORM_CONFIG_INVALID', '该平台不使用 Node 路径。', False)
         setattr(settings, spec.node_attr, node_path[:500])
+    if spec.id == 'youtube' and 'cookie_file' in payload:
+        settings.youtube_cookie_file = str(payload.get('cookie_file') or '').strip()[:500]
+    if spec.id == 'reddit':
+        if 'client_id' in payload:
+            settings.reddit_client_id = str(payload.get('client_id') or '').strip()[:200]
+        if 'client_secret' in payload:
+            settings.reddit_client_secret = str(payload.get('client_secret') or '').strip()[:200]
     if 'enabled' in payload:
         mode = ('browser' if spec.auth_kind == 'browser_session' else 'feed') if payload.get('enabled') else 'mock'
         setattr(settings, spec.mode_attr, mode)
