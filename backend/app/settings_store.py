@@ -27,10 +27,14 @@ AI_FIELDS = (
 PLATFORM_FIELDS = (
     'adapter_douyin_mode', 'adapter_xhs_mode', 'adapter_apple_podcasts_mode', 'adapter_xiaoyuzhou_mode',
     'adapter_youtube_mode', 'adapter_reddit_mode', 'adapter_twitter_mode', 'adapter_wechat_mode',
+    'adapter_bilibili_mode', 'adapter_tiktok_mode', 'adapter_instagram_mode', 'instagram_instaloader',
     'platform_requests_enabled',
     'youtube_cookie_file', 'twitter_cookie_file', 'reddit_client_id', 'reddit_client_secret',
     'reddit_browser_channel', 'reddit_node_path',
     'wechat_browser_channel', 'wechat_node_path',
+    'bilibili_browser_channel', 'bilibili_node_path',
+    'tiktok_browser_channel', 'tiktok_node_path',
+    'instagram_browser_channel', 'instagram_node_path',
     'douyin_browser_channel', 'xhs_browser_channel', 'douyin_node_path', 'xhs_node_path',
 )
 FIELDS = AI_FIELDS + PLATFORM_FIELDS
@@ -56,7 +60,7 @@ def _coerce(key: str, value):
             return max(1, min(2000, int(value)))
         except (TypeError, ValueError):
             return None
-    if key in {'cloud_calls_enabled', 'platform_requests_enabled'}:
+    if key in {'cloud_calls_enabled', 'platform_requests_enabled', 'instagram_instaloader'}:
         if isinstance(value, bool):
             return value
         return str(value).strip().lower() in {'1', 'true', 'yes', 'on'}
@@ -296,6 +300,8 @@ def platform_view() -> dict:
         if spec.id == 'twitter':
             from .twitter import cookie_status
             view[spec.id].update(cookie_status())
+        if spec.id == 'instagram':
+            view[spec.id]['instaloader'] = bool(settings.instagram_instaloader)
     return view
 
 
@@ -327,6 +333,8 @@ def update_platform(payload: dict) -> dict:
     if spec.id == 'twitter' and ('auth_token' in payload or 'ct0' in payload):
         from .twitter import save_cookies
         save_cookies(str(payload.get('auth_token') or ''), str(payload.get('ct0') or ''))
+    if spec.id == 'instagram' and 'instaloader' in payload:
+        settings.instagram_instaloader = bool(payload.get('instaloader'))
     if 'enabled' in payload:
         mode = ('browser' if spec.auth_kind == 'browser_session' else 'feed') if payload.get('enabled') else 'mock'
         setattr(settings, spec.mode_attr, mode)

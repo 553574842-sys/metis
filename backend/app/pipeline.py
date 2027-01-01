@@ -219,7 +219,9 @@ def capture(db, job):
         fetch_transcript = getattr(adapter, 'fetch_transcript', None)
         transcript = fetch_transcript(work.platform_work_id) if fetch_transcript else ''
         if isinstance(transcript, str) and len(transcript.strip()) >= 40:
-            row = WorkTextSource(work_id=work.id, source='youtube_caption' if work.platform == 'youtube' else 'podcast_transcript',
+            caption_sources = {'youtube': 'youtube_caption', 'bilibili': 'bilibili_caption',
+                               'tiktok': 'tiktok_caption', 'instagram': 'instagram_caption'}
+            row = WorkTextSource(work_id=work.id, source=caption_sources.get(work.platform, 'podcast_transcript'),
                                  raw_text=transcript.strip(),
                                  quality={'usable': True, 'verified': False, 'timestamps_available': False,
                                           'warnings': ['字幕或逐字稿未经逐句核对。']})

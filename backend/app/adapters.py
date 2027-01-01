@@ -186,6 +186,15 @@ def adapter_for(platform, source_mode=None):
     if spec.id == 'wechat_mp':
         from .wechat import WechatAdapter
         return WechatAdapter()
+    if spec.id == 'bilibili':
+        from .browser_platforms import BilibiliAdapter
+        return BilibiliAdapter()
+    if spec.id == 'tiktok':
+        from .browser_platforms import TiktokAdapter
+        return TiktokAdapter()
+    if spec.id == 'instagram':
+        from .browser_platforms import InstagramAdapter
+        return InstagramAdapter()
     raise ProcessingError('PLATFORM_NOT_IMPLEMENTED', f'{spec.label}采集尚未接入。', False)
 
 
@@ -218,4 +227,9 @@ def capabilities():
             row.update(real_status='limited', message='本机浏览器打开单篇公开文章。验证页会停止。不支持公众号历史列表。')
             row['capabilities'].update(list_works='unsupported', work_detail='browser_session',
                                        download_image='browser_session', original_link='identity_checked')
+        if row['platform'] in {'bilibili', 'tiktok', 'instagram'} and row['mode'] != 'mock':
+            row.update(real_status='limited', message='本机独立浏览器会话采集。验证、风控或限流时停止。媒体和字幕由 yt-dlp 读取当前会话可见页面。')
+            row['capabilities'].update(list_works='browser_session', work_detail='browser_session',
+                                       download_image='browser_session', temporary_video='yt_dlp',
+                                       original_link='identity_checked')
     return rows

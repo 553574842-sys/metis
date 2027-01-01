@@ -18,6 +18,7 @@ YT_DLP = ExternalTool('yt-dlp', '2026.12.12', 'Unlicense', 'library', True, 'htt
 TRANSCRIPT_API = ExternalTool('youtube-transcript-api', '1.2.6', 'MIT', 'library', True, 'https://github.com/jdepoix/youtube-transcript-api')
 PRAW = ExternalTool('praw', '8.0.3', 'BSD-2-Clause', 'library', True, 'https://github.com/praw-dev/praw')
 FEEDPARSER = ExternalTool('feedparser', '6.0.11', 'BSD-2-Clause', 'library', True, 'https://github.com/kurtmckee/feedparser')
+INSTALOADER = ExternalTool('instaloader', '4.16.2', 'MIT', 'library', True, 'https://github.com/instaloader/instaloader')
 TWSCRAPE = ExternalTool('twscrape', '0.22.0', 'MIT', 'library', True, 'https://github.com/vladkens/twscrape')
 
 
@@ -90,11 +91,33 @@ def _builtin():
         login_script='xhs-login.cjs', session_attr='xhs_session_file',
         notes='现有本机有头浏览器采集。',
     ))
-    planned = (
-        ('bilibili', 'B站', 'browser_session', 'builtin_browser', 'bilibili', ('bilibili.com', 'www.bilibili.com', 'b23.tv', 'm.bilibili.com'), (YT_DLP,)),
-        ('instagram', 'Instagram', 'browser_session', 'builtin_browser', 'instagram', ('instagram.com', 'www.instagram.com'), (YT_DLP,)),
-        ('tiktok', 'TikTok', 'browser_session', 'builtin_browser', 'tiktok', ('tiktok.com', 'www.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'), (YT_DLP,)),
-    )
+    register(PlatformSpec(
+        'bilibili', 'B站', 'browser_session', 'builtin_browser', True, True, 'bilibili',
+        hosts=('space.bilibili.com', 'www.bilibili.com', 'bilibili.com'),
+        link_hosts=('www.bilibili.com', 'bilibili.com', 'm.bilibili.com'),
+        media_hosts=('bilivideo.com', 'hdslb.com', 'bilibili.com'), referer='https://www.bilibili.com/',
+        mode_attr='adapter_bilibili_mode', channel_attr='bilibili_browser_channel', node_attr='bilibili_node_path',
+        login_script='bilibili-login.cjs', session_attr='bilibili_session_file', external_tools=(YT_DLP,),
+        notes='本机浏览器登录后读取空间投稿。字幕和视频由 yt-dlp 使用项目会话 Cookie 提取。遇到 412/-352 或验证时停止。不采集弹幕和评论。',
+    ))
+    register(PlatformSpec(
+        'tiktok', 'TikTok', 'browser_session', 'builtin_browser', True, True, 'tiktok',
+        hosts=('www.tiktok.com', 'tiktok.com'),
+        link_hosts=('www.tiktok.com', 'tiktok.com'),
+        media_hosts=('tiktok.com', 'tiktokcdn.com', 'tiktokv.com', 'byteoversea.com'), referer='https://www.tiktok.com/',
+        mode_attr='adapter_tiktok_mode', channel_attr='tiktok_browser_channel', node_attr='tiktok_node_path',
+        login_script='tiktok-login.cjs', session_attr='tiktok_session_file', external_tools=(YT_DLP,),
+        notes='本机浏览器登录后读取主页和作品页。视频和字幕由 yt-dlp 提取。遇到验证或限流时停止。不采集评论。',
+    ))
+    register(PlatformSpec(
+        'instagram', 'Instagram', 'browser_session', 'builtin_browser', True, True, 'instagram',
+        hosts=('www.instagram.com', 'instagram.com'),
+        link_hosts=('www.instagram.com', 'instagram.com'),
+        media_hosts=('cdninstagram.com', 'fbcdn.net', 'instagram.com'), referer='https://www.instagram.com/',
+        mode_attr='adapter_instagram_mode', channel_attr='instagram_browser_channel', node_attr='instagram_node_path',
+        login_script='instagram-login.cjs', session_attr='instagram_session_file', external_tools=(YT_DLP, INSTALOADER),
+        notes='本机浏览器登录后读取主页和单帖。可选 instaloader 列出主页。遇到验证时停止。不采集评论。',
+    ))
     register(PlatformSpec(
         'twitter', 'X', 'none', 'oss_wrapper', True, True, 'twitter',
         hosts=('x.com', 'www.x.com', 'twitter.com', 'www.twitter.com', 'mobile.twitter.com'),
@@ -144,12 +167,6 @@ def _builtin():
         mode_attr='adapter_xiaoyuzhou_mode', open_media=True, external_tools=(FEEDPARSER,),
         notes='公开节目页或官方 RSS。无需登录。无逐字稿时 ASR。',
     ))
-    for pid, label, auth, kind, icon, hosts, tools in planned:
-        register(PlatformSpec(
-            pid, label, auth, kind, False, True, icon, hosts=hosts, link_hosts=hosts,
-            external_tools=tools,
-            notes='已登记，采集适配器尚未接入。后续可用本机浏览器会话或固定版本的免费开源工具包装。不使用付费 API。',
-        ))
 
 
 def all_platforms() -> list[PlatformSpec]:
@@ -282,6 +299,25 @@ def parse_profile(url: str, platform=None):
         if match and match.group(1).lower() not in reserved:
             identity = match.group(1)
             normalized = urlunsplit(('https', 'x.com', '/' + identity, '', ''))
+    elif host == 'space.bilibili.com':
+        detected = 'bilibili'
+        match = re.fullmatch(r'/(\d{1,20})(?:/video)?/?', parts.path)
+        if match:
+            identity = match.group(1)
+            normalized = urlunsplit(('https', 'space.bilibili.com', '/' + identity, '', ''))
+    elif host in {'www.tiktok.com', 'tiktok.com'}:
+        detected = 'tiktok'
+        match = re.fullmatch(r'/@([\w.]{2,30})/?', parts.path)
+        if match:
+            identity = match.group(1)
+            normalized = urlunsplit(('https', 'www.tiktok.com', '/@' + identity, '', ''))
+    elif host in {'www.instagram.com', 'instagram.com'}:
+        detected = 'instagram'
+        match = re.fullmatch(r'/([\w.]{1,30})/?', parts.path)
+        reserved = {'p', 'reel', 'reels', 'stories', 'explore', 'accounts', 'direct', 'about'}
+        if match and match.group(1).lower() not in reserved:
+            identity = match.group(1)
+            normalized = urlunsplit(('https', 'www.instagram.com', '/' + identity, '', ''))
     elif host == 'mp.weixin.qq.com':
         raise ValueError('微信公众号不支持按账号添加。请粘贴单篇公开文章链接。')
     elif host == 'example.invalid':
@@ -294,7 +330,7 @@ def parse_profile(url: str, platform=None):
         planned = next((spec for spec in all_platforms() if not spec.implemented and host in spec.hosts), None)
         if planned:
             raise ValueError(f'{planned.label}采集尚未接入。')
-        raise ValueError('请使用已接入平台的主页链接：抖音、小红书、Apple Podcasts、小宇宙、YouTube、Reddit 或 X。')
+        raise ValueError('请使用已接入平台的主页链接。')
     if not identity or (platform and platform != detected):
         raise ValueError('无法识别创作者主页或平台不匹配')
     return {'platform': detected, 'platform_creator_id': identity, 'normalized_profile_url': normalized}
