@@ -233,9 +233,8 @@ def capture(db, job):
                 download_media(work, mode)
             else:
                 from .downloads import capture_media
-                media = adapter.obtain_authorized_media(work.platform_work_id)
-                if media:
-                    capture_media(db, work, media)
+                # 与 main 一致：需要媒体的作品即使适配器返回空列表，也要进入 capture_media，不能静默跳过下载。
+                capture_media(db, work, adapter.obtain_authorized_media(work.platform_work_id))
         assert_owner(db, job)
         work.link_validation = 'page_identity_verified'
     work.processing_state = 'pending_analysis'
